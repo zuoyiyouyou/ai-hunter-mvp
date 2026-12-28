@@ -11,7 +11,7 @@
 //     只做首次运行需要的最小初始化。
 //
 // 用法:
-//   INIT_ADMIN_NAME=张顾问 INIT_ADMIN_PHONE=13900000002 INIT_ADMIN_PASSWORD=abc123456 \
+//   INIT_ADMIN_NAME=张顾问 INIT_ADMIN_PHONE=<11位手机号> INIT_ADMIN_PASSWORD=abc123456 \
 //     node scripts/local-db-seed.mjs /path/to/ai-hunter.db
 //
 // 幂等: 用户已存在时不做任何改写, 直接退出 0。
