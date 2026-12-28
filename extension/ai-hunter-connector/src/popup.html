@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>AI Hunter Connector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="hd">
+    <span class="logo">AI HUNTER</span>
+    <span class="sub">简历录入连接器</span>
+  </header>
+
+  <!-- 1) 令牌 -->
+  <section class="card" id="card-token">
+    <div class="card-h">
+      <span>访问令牌</span>
+      <span class="tag" id="token-state">未配置</span>
+    </div>
+    <div id="token-setup">
+      <label class="fld">
+        <span>手机号</span>
+        <input id="in-phone" type="tel" placeholder="11 位手机号" autocomplete="username" />
+      </label>
+      <label class="fld">
+        <span>密码</span>
+        <input id="in-pass" type="password" placeholder="登录密码" autocomplete="current-password" />
+      </label>
+      <button class="btn primary" id="btn-issue">换取扩展令牌</button>
+      <p class="hint">令牌只授予「查重 / 解析 / 录入 / 更新 / 存附件」五项权限，拿不到 admin、cron 等任何别的能力，可随时撤销。密码不会保存在扩展里。</p>
+    </div>
+    <div id="token-ready" class="hide">
+      <div class="kv"><span>名称</span><b id="token-name">-</b></div>
+      <div class="kv"><span>权限</span><b id="token-scopes" class="chips">-</b></div>
+      <div class="kv"><span>到期</span><b id="token-exp">-</b></div>
+      <div class="row">
+        <button class="btn" id="btn-reissue">换一枚</button>
+        <button class="btn danger" id="btn-revoke">撤销当前</button>
+      </div>
+    </div>
+    <p class="err hide" id="token-err"></p>
+  </section>
+
+  <!-- 2) 采集 -->
+  <section class="card" id="card-collect">
+    <div class="card-h"><span>当前页面简历</span><span class="tag" id="collect-state">未读取</span></div>
+    <div id="collect-empty">
+      <button class="btn primary" id="btn-collect">读取当前页面简历</button>
+      <p class="hint">在猎聘 / 脉脉 / 51job 打开人选简历页后点这个按钮。扩展只读页面，不会点击任何按钮。</p>
+    </div>
+    <div id="collect-done" class="hide">
+      <div class="kv"><span>平台</span><b id="cv-platform">-</b></div>
+      <div class="kv"><span>姓名</span><b id="cv-name">-</b></div>
+      <div class="kv"><span>手机</span><b id="cv-phone">-</b></div>
+      <div class="kv"><span>邮箱</span><b id="cv-email">-</b></div>
+      <div class="kv"><span>文本</span><b id="cv-len">0 字</b></div>
+      <div class="row">
+        <button class="btn" id="btn-recollect">重新读取</button>
+        <button class="btn primary" id="btn-parse">解析并查重</button>
+      </div>
+      <p class="err hide" id="collect-err"></p>
+    </div>
+  </section>
+
+  <!-- 3) 结果 -->
+  <section class="card hide" id="card-result">
+    <div class="card-h"><span>解析与查重结果</span><span class="tag" id="result-state">-</span></div>
+    <div id="result-body"></div>
+    <div class="row" id="result-actions"></div>
+    <p class="err hide" id="result-err"></p>
+  </section>
+
+  <footer class="ft">
+    <a href="https://aihunter.example.com/advisor/candidates" target="_blank">打开 AI Hunter 顾问端</a>
+  </footer>
+
+  <!-- config.js: 构建时可注入 API 基址 (生产包留空 = 默认走生产地址) -->
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

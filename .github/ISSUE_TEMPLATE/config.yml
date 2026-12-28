@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（私密报告）
+    url: https://github.com/1244289921-web/ai-hunter-mvp/security/advisories/new
+    about: 发现安全漏洞请走私密报告，不要公开提交 Issue
+  - name: MCP 接入指南
+    url: https://github.com/1244289921-web/ai-hunter-mvp/blob/main/docs/mcp-client-setup.md
+    about: 查看 MCP 端点、鉴权与 20 个工具说明

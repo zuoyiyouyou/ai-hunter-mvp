@@ -1,0 +1,35 @@
+# 不要把本地开发文件带进镜像
+node_modules
+.next
+.turbo
+out
+build
+dist
+
+# git / IDE / 系统
+.git
+.gitignore
+.DS_Store
+.vscode
+.idea
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 日志 / 临时
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.tmp
+.cache
+
+# 部署产物自身(递归)
+deploy/dist
+
+# 测试 / 文档(可选)
+*.test.ts
+*.test.tsx
+__tests__
+coverage

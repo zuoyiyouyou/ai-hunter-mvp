@@ -1,0 +1,27 @@
+name: 功能建议
+description: 想要的新功能、流程改进或集成需求
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你的使用场景
+      description: 你的团队规模 / 角色 / 现在怎么处理这件事
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现在遇到的问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的功能
+      description: 越具体越好（例如：希望报价单支持导出 Excel / 希望 MCP 增加 xxx 工具）
+  - type: input
+    id: version
+    attributes:
+      label: 当前使用版本
+      placeholder: 0.8.83.0

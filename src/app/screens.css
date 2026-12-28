@@ -1,0 +1,972 @@
+/* ============================================================
+ * AI Hunter · 设计系统 v2 · 页面级样式
+ * 2026-11-26 维护者拍板: 自建 token + 组件层, 单一强调色(登录页原生蓝)
+ *
+ * 本文件只管"标杆页"三页 + 登录页。其余 65 页仍在旧层,
+ * 迁移到哪页, 就把哪页的旧规则从 globals.css 删掉。
+ * ============================================================ */
+
+/* ------------------------------------------------------------
+ * 1. 工作台 (/advisor)
+ * ------------------------------------------------------------ */
+.wb3-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--ds-s4);
+  margin-bottom: var(--ds-s6);
+}
+
+.wb3-stat-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4) var(--ds-s5);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wb3-stat-card:hover {
+  border-color: var(--ds-border-strong);
+  box-shadow: var(--ds-shadow-1);
+}
+
+
+/* 数字统一墨黑, 只有一张用强调色 —— 不再四个卡四个色 */
+.wb3-stat-card .num {
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb3-stat-card .foot {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin-top: 2px;
+}
+
+.wb3-stat-card .foot .up {
+  color: var(--ds-ok-ink);
+  font-weight: 600;
+}
+
+/* 旧的三色变体: 去掉彩色左边条与彩色数字 */
+
+
+/* 只有"进行中项目"这一张用强调色 */
+.wb3-stat-card:first-child .num {
+  color: var(--ds-accent);
+}
+
+
+
+
+.wb3-grid {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: var(--ds-s5);
+}
+
+.wb3-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s5);
+}
+
+.wb3-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ds-s3);
+  padding-bottom: var(--ds-s3);
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.wb3-card-hd h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0;
+}
+
+.wb3-card-hd .extra {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.wb3-card-hd .extra a {
+  color: var(--ds-accent-ink);
+  text-decoration: none;
+}
+
+.wb3-card-hd .extra a:hover {
+  text-decoration: underline;
+}
+
+.wb3-comm-dot {
+  background: var(--ds-accent);
+}
+
+.wb3-comm-time {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+/* ---- 移动端: 单栏 ---- */
+@media (max-width: 900px) {
+  .wb3-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--ds-s3);
+  }
+
+  .wb3-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------------------
+ * 2. 候选人列表 (/advisor/candidates)
+ * ------------------------------------------------------------ */
+.v750-split {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--ds-s5);
+  align-items: start;
+}
+
+.v750-group-tree {
+  position: sticky;
+  top: calc(var(--ds-topbar-h) + var(--ds-s6));
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s2);
+}
+
+.v750-group-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  padding: 7px var(--ds-s3);
+  border-radius: var(--ds-r-sm);
+  font-size: 13px;
+  color: var(--ds-text-2);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.v750-group-item:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.v750-group-item.active {
+  background: var(--ds-accent-soft);
+  color: var(--ds-text-1);
+  font-weight: 600;
+}
+
+.v750-group-item .count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ds-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.v750-group-item.active .count {
+  color: var(--ds-accent-ink);
+}
+
+
+/* ---- 筛选工具栏: 默认收起, 把首屏让给表格 ---- */
+.cand-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+  padding: var(--ds-s3) var(--ds-s4);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  margin-bottom: var(--ds-s4);
+}
+
+.cand-toolbar__search {
+  flex: 1;
+  min-width: 200px;
+  height: 32px;
+  padding: 0 var(--ds-s3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-md);
+  font-size: 13px;
+  color: var(--ds-text-1);
+}
+
+.cand-toolbar__search::placeholder {
+  color: var(--ds-text-4);
+}
+
+.cand-toolbar__search:focus {
+  outline: none;
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* 已选条件 chips */
+.cand-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cand-toolbar__btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface);
+  border-radius: var(--ds-r-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ds-text-1);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.cand-toolbar__btn:hover {
+  background: var(--ds-surface-2);
+}
+
+.cand-toolbar__btn.is-on {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #fff;
+}
+
+.cand-toolbar__btn.is-on:hover {
+  background: var(--ds-accent-hover);
+}
+
+.cand-toolbar__btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ds-text-3);
+  padding: 0 8px;
+}
+
+.cand-toolbar__btn--quiet:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.cand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cand-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.cand-chip button:hover {
+  opacity: 1;
+}
+
+/* 筛选面板: 展开时才占空间 */
+.v750-filter-panel {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4) var(--ds-s5);
+  margin-bottom: var(--ds-s4);
+}
+
+.v750-filter-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--ds-s3);
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.v750-filter-row:last-child {
+  border-bottom: 0;
+}
+
+.v750-filter-label {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  padding-top: 5px;
+}
+
+.v750-filter-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* chip: 白底细边, 选中才用强调色 */
+.v750-pill {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  border-radius: var(--ds-r-sm);
+  font-size: 12px;
+  color: var(--ds-text-2);
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.v750-pill:hover {
+  border-color: var(--ds-border-strong);
+  color: var(--ds-text-1);
+}
+
+.v750-pill.active {
+  background: var(--ds-accent-soft);
+  border-color: var(--ds-accent-line);
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+
+.v750-filter-input,
+.v750-filter-select {
+  height: 28px;
+  padding: 0 var(--ds-s2);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-surface);
+  font-size: 12px;
+  color: var(--ds-text-1);
+  max-width: 220px;
+}
+
+.v750-filter-input::placeholder {
+  color: var(--ds-text-4);
+}
+
+.v750-filter-input:focus,
+.v750-filter-select:focus {
+  outline: none;
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* ---- 表格: 视觉主角 ---- */
+.v750-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+  margin-bottom: var(--ds-s3);
+  flex-wrap: wrap;
+}
+
+.v750-list-count {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.v750-list-count b {
+  color: var(--ds-text-1);
+  font-weight: 600;
+}
+
+.v750-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+.v750-toolbar-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface);
+  border-radius: var(--ds-r-sm);
+  font-size: 12px;
+  color: var(--ds-text-1);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.v750-toolbar-btn:hover:not(:disabled) {
+  background: var(--ds-surface-2);
+}
+
+.v750-toolbar-btn.primary {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+.v750-toolbar-btn.primary:hover {
+  background: var(--ds-accent-hover);
+}
+
+.v750-list-table {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  /* 内部滚动容器: 表头吸顶固定, 表格超宽时横向滚动, 而不是把文字挤到换行。
+     代价: sticky 的滚动上下文变成容器本身, 所以表头的 top 必须是 0。 */
+  overflow: auto;
+  max-height: calc(100vh - 290px);
+}
+
+.v750-list-table table {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.v750-list-table thead th:first-child {
+  border-top-left-radius: var(--ds-r-lg);
+}
+
+.v750-list-table thead th:last-child {
+  border-top-right-radius: var(--ds-r-lg);
+}
+
+.v750-list-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--ds-r-lg);
+}
+
+.v750-list-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--ds-r-lg);
+}
+
+.v750-list-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-3);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  padding: 9px var(--ds-s3);
+  border-bottom: 1px solid var(--ds-border);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.v750-list-table tbody td {
+  padding: 10px var(--ds-s3);
+  border-bottom: 1px solid var(--ds-divider);
+  color: var(--ds-text-2);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* 姓名单元格: 星标 + 简历图标 + 姓名 排一行, 不换行 */
+.v750-list-table td.v-name {
+  white-space: nowrap;
+}
+
+/* 旧规则把 svg 设成了 display:block, 会让图标和姓名竖着堆两行 */
+.v750-list-table td.v-name .v750-icon-btn {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+  cursor: pointer;
+}
+
+.v750-list-table td.v-name .v750-name-link {
+  font-weight: 500;
+  color: var(--ds-text-1);
+}
+
+.v750-list-table td.v-name .v750-name-link:hover {
+  color: var(--ds-accent-ink);
+  text-decoration: underline;
+}
+
+.v750-list-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.v750-list-table tbody tr:hover td {
+  background: var(--ds-surface-2);
+}
+
+/* ---- 移动端: 表格降级为卡片列表, 分组树收起 ---- */
+@media (max-width: 900px) {
+  .v750-split {
+    grid-template-columns: 1fr;
+    gap: var(--ds-s4);
+  }
+
+  .v750-group-tree {
+    position: static;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: var(--ds-s2);
+  }
+
+  .v750-group-item {
+    white-space: nowrap;
+  }
+
+
+  .v750-filter-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .v750-filter-label {
+    padding-top: 0;
+  }
+
+  /* 移动端: 表格降级为卡片列表, 取消内部滚动容器 */
+  .v750-list-table {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .v750-list-table table {
+    min-width: 0;
+  }
+
+  .v750-list-table thead {
+    display: none;
+  }
+
+  .v750-list-table table,
+  .v750-list-table tbody,
+  .v750-list-table tr,
+  .v750-list-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .v750-list-table tr {
+    border-bottom: 1px solid var(--ds-border);
+    padding: var(--ds-s3) 0;
+  }
+
+  .v750-list-table tbody td {
+    border-bottom: 0;
+    padding: 3px var(--ds-s4);
+    white-space: normal;
+  }
+
+  .v750-list-table tbody td[data-label]::before {
+    content: attr(data-label) " ";
+    display: inline-block;
+    min-width: 72px;
+    color: var(--ds-text-4);
+    font-size: 12px;
+  }
+}
+
+/* ------------------------------------------------------------
+ * 3. 候选人详情 (/advisor/candidates/[id])
+ * ------------------------------------------------------------ */
+/* .v740-page-grid 唯一来源 (globals.css 的旧定义已删除), 页面最大宽统一取 --ds-page-max */
+.v740-page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--ds-s5);
+  align-items: start;
+  max-width: var(--ds-page-max);
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .v740-page-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* banner: 渐变紫蓝 → 素色卡 */
+.v740-banner {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s5);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s4);
+  margin-bottom: var(--ds-s4);
+  color: var(--ds-text-1);
+}
+
+/* banner 内的文字原本是白字压在渐变上, 改素色底后要全部改回墨色 */
+/* 2026-12-22: 原只改了 h2, 候选人详情页姓名的 h1 还是 globals.css 里的白色(白底白字看不见) */
+.v740-banner-name-row h1,
+.v740-banner-name-row h2 {
+  color: var(--ds-text-1);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.v740-banner-name-row h1 { font-size: 22px; }
+.v740-banner-name-row h2 { font-size: 20px; }
+
+.v740-banner-role {
+  color: var(--ds-text-2);
+  opacity: 1;
+}
+
+.v740-banner-meta {
+  color: var(--ds-text-3);
+  opacity: 1;
+}
+
+
+
+.v740-banner-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--ds-r-lg);
+  background: var(--ds-accent);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  border: 0;
+  flex-shrink: 0;
+}
+
+/* section 标题: 去紫左条 + 紫下划线 */
+.v740-section-tag {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  border-left: 0;
+  border-bottom: 1px solid var(--ds-divider);
+  padding: 0 0 var(--ds-s2);
+  margin: 0 0 var(--ds-s4);
+  display: block;
+}
+
+/* 提示条: 语义色浅底 */
+.v740-comm-banner {
+  background: var(--ds-warn-soft);
+  border: 1px solid var(--ds-warn-line);
+  border-left: 3px solid var(--ds-warn-ink);
+  border-radius: var(--ds-r-sm);
+  padding: var(--ds-s3) var(--ds-s4);
+  font-size: 13px;
+  color: var(--ds-warn-ink);
+  margin-bottom: var(--ds-s4);
+}
+
+/* banner 卡内的那条: 不重复外边距 */
+.v740-comm-banner--flat {
+  margin-bottom: 0;
+  border-radius: 0 0 var(--ds-r-lg) var(--ds-r-lg);
+  border-left-width: 1px;
+  border-top: 0;
+}
+
+.v740-comm-banner a {
+  color: var(--ds-warn-ink);
+  font-weight: 600;
+}
+
+/* 通用卡片 */
+.h-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+}
+
+
+
+
+/* 标签: 统一语义形态 */
+.h-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--ds-r-sm);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-2);
+}
+
+.h-tag-blue {
+  background: var(--ds-info-soft);
+  color: var(--ds-info-ink);
+}
+
+
+/* ------------------------------------------------------------
+ * 4. 登录页 (/login)
+ * ------------------------------------------------------------ */
+.lg-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-canvas);
+  padding: var(--ds-s6) var(--ds-s4);
+}
+
+.lg-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  box-shadow: var(--ds-shadow-2);
+  padding: var(--ds-s8);
+}
+
+.lg-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s3);
+  margin-bottom: var(--ds-s6);
+}
+
+.lg-brand__mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ds-r-md);
+  background: var(--ds-text-1);
+  color: var(--ds-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lg-brand__mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.lg-brand__name {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ds-text-1);
+  line-height: 1.3;
+}
+
+.lg-brand__sub {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  letter-spacing: 0.04em;
+  margin-top: 1px;
+}
+
+.lg-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0 0 var(--ds-s2);
+}
+
+.lg-desc {
+  font-size: 13px;
+  color: var(--ds-text-3);
+  margin: 0 0 var(--ds-s5);
+  line-height: 1.6;
+}
+
+.lg-field {
+  margin-bottom: var(--ds-s4);
+}
+
+.lg-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 var(--ds-s3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-md);
+  font-size: 14px;
+  color: var(--ds-text-1);
+}
+
+.lg-input::placeholder {
+  color: var(--ds-text-4);
+}
+
+.lg-input:focus {
+  outline: none;
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.lg-input-wrap {
+  position: relative;
+}
+
+.lg-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--ds-text-3);
+  border-radius: var(--ds-r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lg-eye:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.lg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+  margin-bottom: var(--ds-s5);
+}
+
+.lg-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ds-text-2);
+  cursor: pointer;
+}
+
+.lg-remember input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--ds-accent);
+}
+
+.lg-forgot {
+  font-size: 13px;
+  color: var(--ds-accent-ink);
+}
+
+.lg-forgot:hover {
+  text-decoration: underline;
+}
+
+.lg-submit {
+  width: 100%;
+  height: 38px;
+  border: 0;
+  background: var(--ds-accent);
+  color: #fff;
+  border-radius: var(--ds-r-md);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-s2);
+}
+
+.lg-submit:hover:not(:disabled) {
+  background: var(--ds-accent-hover);
+}
+
+.lg-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lg-error {
+  margin-top: var(--ds-s3);
+  font-size: 13px;
+  color: var(--ds-danger-ink);
+  background: var(--ds-danger-soft);
+  border: 1px solid var(--ds-danger-line);
+  border-radius: var(--ds-r-sm);
+  padding: var(--ds-s2) var(--ds-s3);
+  line-height: 1.5;
+}
+
+.lg-error:empty {
+  display: none;
+}
+
+/* ---- 登录页错误态 ----
+ * v4.0 用 lg-* 体系, 不再依赖 globals.css 里 .h-login-input-wrap.h-login-invalid
+ * 这类"双类名"规则(旧规则要求 h-login-input-wrap 与 h-login-invalid 同时存在,
+ * v4.0 包裹层是 lg-field, 旧规则匹配不到, 报错描边实际不生效)。
+ * 这里补齐: 字段红描边 + 错误条抖动。 */
+.lg-field.lg-invalid .lg-input {
+  border-color: var(--ds-danger-ink);
+  box-shadow: 0 0 0 3px var(--ds-danger-soft);
+}
+
+.lg-error.lg-shake {
+  animation: lg-shake 0.4s;
+}
+
+@keyframes lg-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.lg-hint {
+  margin-top: var(--ds-s3);
+  font-size: 12px;
+  color: var(--ds-warn-ink);
+}
+
+.lg-foot {
+  margin-top: var(--ds-s6);
+  padding-top: var(--ds-s4);
+  border-top: 1px solid var(--ds-divider);
+  font-size: 12px;
+  color: var(--ds-text-3);
+  text-align: center;
+}
+
+.lg-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--ds-r-pill);
+  animation: ds-spin 0.7s linear infinite;
+}

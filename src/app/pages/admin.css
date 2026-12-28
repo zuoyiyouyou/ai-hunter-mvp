@@ -1,0 +1,1170 @@
+/* AI Hunter · /admin 页面样式 (设计系统批次二)
+ * ------------------------------------------------------------------
+ * 作用域: /admin 全系 —— 总览 / 候选人 / 客户 / 项目 / 日历 / 安全 /
+ *         AI 向导 / 定时任务 / LLM 设置
+ * 规则:
+ *   1. 只用 --ds-* token, 不写硬编码色值;
+ *   2. 无渐变 / 无毛玻璃 / 无发光;
+ *   3. 圆角只用 --ds-r-sm/md/lg/pill;
+ *   4. 间距只用 --ds-s1..s12;
+ *   5. 前缀 adm- 避免与其它批次撞名。
+ * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------
+ * 1. 布局
+ * ------------------------------------------------------------ */
+.adm-page {
+  max-width: var(--ds-page-max);
+  margin: 0 auto;
+}
+
+.adm-page--narrow {
+  max-width: 1100px;
+}
+
+.adm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s4);
+}
+
+.adm-stack--tight {
+  gap: var(--ds-s3);
+}
+
+.adm-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+.adm-row--between {
+  justify-content: space-between;
+}
+
+.adm-row--end {
+  justify-content: flex-end;
+}
+
+.adm-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.adm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.adm-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.adm-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+/* 主栏 + 侧栏 (安全审计 / AI 向导用) */
+.adm-grid-main-side {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--ds-s4);
+  align-items: start;
+}
+
+.adm-mb-2 { margin-bottom: var(--ds-s2); }
+.adm-mb-3 { margin-bottom: var(--ds-s3); }
+.adm-mb-4 { margin-bottom: var(--ds-s4); }
+.adm-mt-2 { margin-top: var(--ds-s2); }
+.adm-mt-3 { margin-top: var(--ds-s3); }
+.adm-mt-4 { margin-top: var(--ds-s4); }
+
+/* ------------------------------------------------------------
+ * 2. 单元格与文字
+ * ------------------------------------------------------------ */
+.adm-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-cell-name {
+  font-weight: 600;
+  color: var(--ds-text-1);
+}
+
+.adm-cell-actions {
+  display: flex;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+.adm-sub {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+/* 强调色文字链接 */
+.adm-link {
+  color: var(--ds-accent-ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.adm-link:hover {
+  text-decoration: underline;
+}
+
+.adm-arrow {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  font-weight: 400;
+}
+
+/* 行内小尺寸下拉 (表格里的 owner 选择) */
+.adm-select-inline {
+  width: 180px;
+  height: 28px;
+  font-size: 12px;
+}
+
+/* 项目详情: 标题 + 阶段切换面板 */
+.adm-project-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0;
+}
+
+.adm-stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s2);
+  min-width: 200px;
+  flex-shrink: 0;
+}
+
+/* 窄屏: 阶段切换面板原本 min-width:200px + flex-shrink:0,
+   会按 max-content 撑到 418px 把页面撑出横向滚动条。
+   改成可收缩并独占一行, 内部按钮行自行换行。 */
+@media (max-width: 720px) {
+  .adm-stage-panel {
+    min-width: 0;
+    flex-shrink: 1;
+    width: 100%;
+  }
+}
+
+.adm-stage-panel__label {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  letter-spacing: 0.04em;
+}
+
+.adm-steps--roomy {
+  line-height: 2.2;
+}
+
+.adm-hint {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.adm-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+/* 键值对 (项目详情 / Provider 详情) */
+.adm-kv {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--ds-s2) var(--ds-s4);
+  font-size: 13px;
+}
+
+.adm-kv__k {
+  color: var(--ds-text-3);
+}
+
+.adm-kv__v {
+  min-width: 0;
+  color: var(--ds-text-1);
+  word-break: break-word;
+}
+
+/* 统计卡外层链接 */
+.adm-stat-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------
+ * 3. 标签
+ * ------------------------------------------------------------ */
+/* 客户分级 (KA / PS / PRO / MPC) —— 不靠色相区分, 靠文字 + 轻底色 */
+.adm-client-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--ds-r-sm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* 头像 —— 中性墨色系, 不再用色相编码角色 */
+.adm-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ds-r-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ds-surface);
+  flex-shrink: 0;
+}
+
+.adm-avatar--sm {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------
+ * 4. 小有 · 说明卡 (取代旧的渐变 AI 卡)
+ * ------------------------------------------------------------ */
+.adm-ai-card {
+  position: relative;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-left: 3px solid var(--ds-accent);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4) var(--ds-s5);
+  overflow: hidden;
+}
+
+.adm-ai-card--danger {
+  border-left-color: var(--ds-danger-ink);
+}
+
+.adm-ai-card--ok {
+  border-left-color: var(--ds-ok-ink);
+}
+
+.adm-ai-card__hd {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  margin-bottom: var(--ds-s3);
+}
+
+.adm-ai-card__label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-accent-ink);
+}
+
+.adm-ai-card--danger .adm-ai-card__label { color: var(--ds-danger-ink); }
+.adm-ai-card--ok .adm-ai-card__label { color: var(--ds-ok-ink); }
+
+.adm-ai-card__body {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ds-text-1);
+}
+
+.adm-ai-card__actions {
+  display: flex;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+  margin-top: var(--ds-s4);
+}
+
+/* 说明卡里的勾/叉清单 */
+.adm-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s1);
+}
+
+.adm-checklist li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-s2);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.adm-checklist li svg {
+  color: var(--ds-text-3);
+  flex-shrink: 0;
+}
+
+/* 说明卡里的对话块 */
+.adm-say {
+  padding: var(--ds-s3) var(--ds-s4);
+  border-radius: var(--ds-r-md);
+  background: var(--ds-surface-2);
+}
+
+.adm-say--accent {
+  background: var(--ds-accent-soft);
+  border-left: 3px solid var(--ds-accent);
+}
+
+.adm-say__label {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin-bottom: var(--ds-s1);
+}
+
+.adm-say__label--accent {
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+
+.adm-say__text {
+  font-size: 13px;
+  color: var(--ds-text-1);
+}
+
+/* ------------------------------------------------------------
+ * 5. 弹窗
+ * ------------------------------------------------------------ */
+.adm-modal-mask {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(28, 25, 23, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-s4);
+  z-index: 100;
+}
+
+.adm-modal {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  box-shadow: var(--ds-shadow-pop);
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.adm-modal--wide {
+  max-width: 640px;
+}
+
+.adm-modal__hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+  padding: var(--ds-s4) var(--ds-s5);
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.adm-modal__hd h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+}
+
+.adm-modal__bd {
+  padding: var(--ds-s5);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s3);
+}
+
+.adm-modal__ft {
+  padding: var(--ds-s3) var(--ds-s5);
+  border-top: 1px solid var(--ds-divider);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------
+ * 6. 表单
+ * ------------------------------------------------------------ */
+.adm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s3);
+}
+
+.adm-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.adm-form-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* 角色色板选择 */
+.adm-swatches {
+  display: flex;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+.adm-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ds-r-sm);
+  border: 1px solid var(--ds-border-strong);
+  cursor: pointer;
+  padding: 0;
+}
+
+.adm-swatch--active {
+  border: 2px solid var(--ds-accent);
+  outline: 2px solid var(--ds-surface);
+  outline-offset: -3px;
+}
+
+.adm-swatch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 密码展示块 */
+.adm-secret {
+  flex: 1;
+  padding: var(--ds-s3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-md);
+  font-size: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--ds-text-1);
+  word-break: break-all;
+}
+
+/* ------------------------------------------------------------
+ * 7. 空态 / 提示
+ * ------------------------------------------------------------ */
+
+/* 通用提示条 (错误 / 警示 / 成功 / 强调) */
+.adm-banner-error,
+.adm-banner-warn,
+.adm-banner-ok,
+.adm-banner-accent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-s2);
+  padding: var(--ds-s3) var(--ds-s4);
+  border-radius: var(--ds-r-md);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.adm-banner-error {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+}
+
+.adm-banner-warn {
+  background: var(--ds-warn-soft);
+  color: var(--ds-warn-ink);
+}
+
+.adm-banner-ok {
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok-ink);
+}
+
+.adm-banner-accent {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+}
+
+/* 块级变体: 图标与内容上下排布, 便于容纳列表 */
+.adm-banner-warn--block,
+.adm-banner-ok--block,
+.adm-banner-accent--block,
+.adm-banner-error--block {
+  align-items: flex-start;
+}
+
+.adm-banner-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.adm-text-ok {
+  color: var(--ds-ok-ink);
+}
+
+.adm-text-danger {
+  color: var(--ds-danger-ink);
+  font-weight: 500;
+}
+
+.adm-text-warn {
+  color: var(--ds-warn-ink);
+}
+
+/* 提示条内的无序/有序列表 */
+.adm-plain-list {
+  margin: var(--ds-s1) 0 0;
+  padding-left: var(--ds-s5);
+}
+
+.adm-plain-list li {
+  margin-bottom: 2px;
+}
+
+/* 筛选 chip (角色筛选) */
+.adm-filter-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--ds-s2);
+  border-radius: var(--ds-r-sm);
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  color: var(--ds-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-filter-tag:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.adm-filter-tag--active {
+  background: var(--ds-accent-soft);
+  border-color: var(--ds-accent-line);
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+
+/* 危险色按钮 (软底, 非实心) */
+.adm-btn-danger-soft {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+  border-color: var(--ds-danger-ink);
+}
+
+.adm-btn-danger-soft:hover:not(:disabled) {
+  background: var(--ds-danger-soft);
+  border-color: var(--ds-danger-ink);
+}
+
+.adm-ml-2 {
+  margin-left: var(--ds-s2);
+}
+
+/* 靠右对齐 (行内尾元素) */
+.adm-ml-auto {
+  margin-left: auto;
+}
+
+/* 复选框行 */
+.adm-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  font-size: 13px;
+  color: var(--ds-text-1);
+  cursor: pointer;
+}
+
+.adm-check input {
+  accent-color: var(--ds-accent);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* 多行密文输入 (API Key 明文) */
+.adm-secret-input {
+  height: auto;
+  min-height: 80px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* 403 无权限页 */
+.adm-forbidden {
+  max-width: 480px;
+  margin: var(--ds-s10) auto;
+  text-align: center;
+  background: var(--ds-danger-soft);
+  border-color: var(--ds-danger-ink);
+}
+
+.adm-forbidden__code {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  color: var(--ds-danger-ink);
+  font-size: 22px;
+  font-weight: 600;
+  margin-bottom: var(--ds-s2);
+}
+
+.adm-forbidden__title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0 0 var(--ds-s2);
+}
+
+.adm-forbidden__desc {
+  font-size: 12px;
+  color: var(--ds-text-2);
+  max-width: 420px;
+  margin: 0 auto;
+  line-height: 1.8;
+}
+
+.adm-empty {  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-s2);
+  padding: var(--ds-s10) var(--ds-s5);
+  text-align: center;
+}
+
+.adm-empty__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-2);
+}
+
+.adm-empty__desc {
+  font-size: 13px;
+  color: var(--ds-text-3);
+  max-width: 42ch;
+  line-height: 1.6;
+}
+
+/* 风险行 (安全审计) */
+.adm-risk {
+  background: var(--ds-surface);
+}
+
+.adm-risk--danger {
+  background: var(--ds-danger-soft);
+}
+
+.adm-risk--warn {
+  background: var(--ds-warn-soft);
+}
+
+.adm-risk__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  margin-bottom: var(--ds-s1);
+}
+
+.adm-risk__meta {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+/* ------------------------------------------------------------
+ * 8. 进度条 (LLM 配额)
+ * ------------------------------------------------------------ */
+.adm-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  min-width: 180px;
+}
+
+.adm-meter__track {
+  flex: 1;
+  height: 6px;
+  background: var(--ds-divider);
+  border-radius: var(--ds-r-pill);
+  overflow: hidden;
+  min-width: 80px;
+}
+
+.adm-meter__bar {
+  height: 100%;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-text-3);
+  transition: width 200ms ease;
+}
+
+.adm-meter__bar--ok { background: var(--ds-ok-ink); }
+.adm-meter__bar--warn { background: var(--ds-warn-ink); }
+.adm-meter__bar--danger { background: var(--ds-danger-ink); }
+
+.adm-meter__text {
+  font-size: 12px;
+  color: var(--ds-text-2);
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+  text-align: right;
+}
+
+/* ------------------------------------------------------------
+ * 9. 开关 (定时任务启用状态)
+ * ------------------------------------------------------------ */
+.adm-switch {
+  width: 32px;
+  height: 18px;
+  border-radius: var(--ds-r-pill);
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-2);
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.adm-switch[aria-checked="true"] {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+}
+
+.adm-switch__knob {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-surface);
+  transition: left 150ms ease;
+}
+
+.adm-switch[aria-checked="true"] .adm-switch__knob {
+  left: 15px;
+}
+
+/* ------------------------------------------------------------
+ * 10. 标签页 (LLM 设置 / 定时任务)
+ * ------------------------------------------------------------ */
+.adm-tabbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s1);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ds-border);
+  padding-bottom: var(--ds-s1);
+}
+
+.adm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  padding: var(--ds-s2) var(--ds-s3);
+  border-radius: var(--ds-r-md);
+  font-size: 13.5px;
+  color: var(--ds-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+.adm-tab:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.adm-tab--active {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+
+.adm-tab__count {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-tab--active .adm-tab__count {
+  color: var(--ds-accent-ink);
+}
+
+/* ------------------------------------------------------------
+ * 11. 拖拽手柄 / 键表
+ * ------------------------------------------------------------ */
+.adm-drag {
+  color: var(--ds-text-4);
+  font-size: 14px;
+  text-align: center;
+  user-select: none;
+  cursor: grab;
+}
+
+.adm-row--dragging {
+  opacity: 0.5;
+}
+
+.adm-row--drop {
+  outline: 2px dashed var(--ds-accent);
+  outline-offset: -2px;
+}
+
+@keyframes adm-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 智能解析自动填充高亮 */
+.adm-field-auto {
+  background: var(--ds-accent-soft) !important;
+  border-color: var(--ds-accent) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  transition: background 300ms ease, border-color 300ms ease, box-shadow 300ms ease;
+}
+
+/* 权限清单 (日历 scope) */
+.adm-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s2);
+  padding: var(--ds-s2) var(--ds-s3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-ok-soft);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.adm-scope--missing {
+  background: var(--ds-danger-soft);
+  border-color: var(--ds-danger-ink);
+}
+
+.adm-pre {
+  font-size: 12px;
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  padding: var(--ds-s3);
+  border-radius: var(--ds-r-md);
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ds-text-2);
+}
+
+.adm-steps {
+  margin: 0;
+  padding-left: var(--ds-s5);
+  font-size: 12px;
+  color: var(--ds-text-2);
+  line-height: 1.8;
+}
+
+.adm-steps li {
+  margin-bottom: 2px;
+}
+
+/* ------------------------------------------------------------
+ * 13. 隐私承诺 (LLM 设置)
+ * ------------------------------------------------------------ */
+.adm-privacy {
+  background: var(--ds-accent-softer);
+  border: 1px solid var(--ds-accent-line);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4) var(--ds-s5);
+  margin-bottom: var(--ds-s5);
+}
+
+.adm-privacy__hd {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  margin-bottom: var(--ds-s3);
+}
+
+.adm-privacy__shield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ds-accent);
+  flex-shrink: 0;
+}
+
+.adm-privacy__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ds-accent-ink);
+}
+
+.adm-privacy__subtitle {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  font-weight: 400;
+  margin-left: var(--ds-s1);
+}
+
+.adm-privacy__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.adm-privacy__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-s3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-md);
+  padding: var(--ds-s3);
+  min-width: 0;
+}
+
+.adm-privacy__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ds-r-md);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  flex-shrink: 0;
+}
+
+.adm-privacy__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-privacy__item-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+.adm-privacy__item-desc {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------
+ * 14. 定时任务卡片
+ * ------------------------------------------------------------ */
+.adm-template {
+  position: relative;
+  padding: var(--ds-s4);
+  border-left: 3px solid transparent;
+  opacity: 1;
+}
+
+.adm-template--enabled {
+  border-left-color: var(--ds-accent);
+}
+
+.adm-template--running {
+  opacity: 0.7;
+}
+
+.adm-template__switch {
+  position: absolute;
+  top: var(--ds-s3);
+  right: var(--ds-s3);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+}
+
+.adm-template__state {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.adm-template__state--on {
+  color: var(--ds-ok-ink);
+}
+
+.adm-template__hd {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s3);
+  margin-bottom: var(--ds-s2);
+  padding-right: 90px;
+}
+
+.adm-template__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ds-r-md);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  flex-shrink: 0;
+}
+
+.adm-template__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+}
+
+.adm-template__meta {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin-top: 2px;
+}
+
+.adm-template__desc {
+  font-size: 12px;
+  color: var(--ds-text-2);
+  line-height: 1.6;
+  margin-bottom: var(--ds-s3);
+  min-height: 40px;
+}
+
+.adm-template__schedule {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  margin-bottom: var(--ds-s3);
+  flex-wrap: wrap;
+}
+
+.adm-template__cron {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  background: var(--ds-surface-2);
+  padding: 2px 6px;
+  border-radius: var(--ds-r-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.adm-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--ds-s3);
+}
+
+/* 任务执行结果 / 错误详情 */
+.adm-result {
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-md);
+  padding: var(--ds-s3) var(--ds-s4);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-height: 400px;
+  overflow-y: auto;
+  color: var(--ds-text-1);
+  margin: 0;
+  font-family: inherit;
+}
+
+.adm-result--error {
+  background: var(--ds-danger-soft);
+  border-color: var(--ds-danger-ink);
+  color: var(--ds-danger-ink);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.adm-modal-error-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-danger-ink);
+  margin-bottom: var(--ds-s3);
+}
+
+/* ------------------------------------------------------------
+ * 15. 响应式
+ * ------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  .adm-privacy__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .adm-grid-main-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {.adm-grid-2, .adm-grid-4, .adm-grid-5{
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-form-grid,
+  .adm-form-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-privacy__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-s1);
+  }
+
+  .adm-kv__k {
+    margin-top: var(--ds-s2);
+  }
+
+  .adm-template-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

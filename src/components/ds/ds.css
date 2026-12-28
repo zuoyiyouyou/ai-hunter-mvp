@@ -1,0 +1,57 @@
+// 骨架屏微光动画: 加载中的占位块缓慢扫过一道浅色高光, 表示内容正在填充。
+// 只承载骨架屏相关规则, 其余组件样式统一放在 src/app/design-system.css。
+
+.ds-skel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--ds-r-sm);
+  background-color: var(--ds-surface-2);
+}
+
+.ds-skel--text {
+  width: 100%;
+  height: 12px;
+}
+
+.ds-skel--title {
+  width: 40%;
+  height: 20px;
+}
+
+.ds-skel--block {
+  width: 100%;
+  height: 96px;
+}
+
+.ds-skel--avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ds-r-pill);
+}
+
+.ds-skel--circle {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ds-r-pill);
+}
+
+.ds-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ds-skel-sheen, var(--ds-border));
+  animation: ds-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes ds-shimmer {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

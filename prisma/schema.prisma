@@ -1,0 +1,2662 @@
+// AI Hunter 数据库 Schema
+// 包含: 候选人 / 客户 / 项目 / 人才画像 / OKR / 飞书集成
+
+generator client {
+  provider      = "prisma-client-js"
+  // build host 是 macOS 时 native=darwin,容器是 debian bookworm(自带的 openssl 3)
+  // 必须显式加 debian-openssl-3.0.x,build 时容器里 native 自动匹配 debian-openssl-3.0.x
+  // 否则 runtime fallback 到 debian-openssl-1.1.x,容器里没 libssl 1.1,会报 PrismaClientInitializationError
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  // v0.7.5.2 决策: 不加 output 字段 (prisma 4.16.2 不支持, prisma 5+ 才支持)
+  // prisma 4.16.2 generate 默认输出到 .pnpm/.../@prisma/client, ingest 用 as any 绕过 prisma 类型 check
+  // v0.7.6 升级 prisma 5.x 时再加 output 字段
+}
+
+datasource db {
+  // v0.6.0 临时: 本地用 SQLite 跑通
+  // 部署时改回 "postgresql" + env("DATABASE_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// =========================================================
+// 用户与权限(多租户 SaaS 架构,内部用 = 1 个 workspace)
+// =========================================================
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String
+  avatar      String?
+  role        String    @default("advisor")
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  // v0.8.13: 用户状态 (admin 启禁用用)
+  status      String    @default("active") // "active" | "disabled" | "locked"
+
+  // 飞书集成
+  feishuUserId  String? @unique
+  feishuUnionId String?
+  // v0.7.57: 飞书 open_id 反向通道 (HR 在飞书给小有发消息 → 找 userId)
+  // 跟 feishuUserId 语义相近 (都是飞书 open_id), 单独存是为了:
+  //   1. 历史 feishuUserId 字段已写入但部分 user 缺数据, openId 给 v0.7.57 起新 bind 流程
+  //   2. 反向通道 sessionKey 跨平台查找走 openId (Admin bind 接口)
+  openId        String? @unique
+
+  // v0.7.8: 用户职位 (顾问: 项目总监; admin: 系统管理员 等)
+  title String?
+
+  // v0.7.7.5: 账号密码登录 (账号=手机号, 最小可用)
+  phone                String?   @unique // 11 位手机号, 登录账号
+  passwordHash         String? // scrypt 哈希 (含 salt + hash)
+  mustChangePassword   Boolean   @default(false) // 首次登录或重置后强制改密
+  lastPasswordChangeAt DateTime? // 跟踪密码修改时间 (审计/到期)
+
+  // 顾问 OKR
+  okrs                    Okr[]
+  ownedProjects           Project[]                    @relation("ProjectOwner")
+  mainConsultantProjects  Project[]                    @relation("ProjectMainConsultant")
+  ownedCandidates         Candidate[]                  @relation("CandidateOwner")
+  originalOwnedCandidates Candidate[]                  @relation("CandidateOriginalOwner") // v0.7.32: 公共人才库认领历史
+  maintainedClients       Client[]                     @relation("ClientMaintainer")
+  // v0.7.9: 业务关系 (15 条规则相关)
+  createdOffers           Offer[]                      @relation("OfferCreator") // 出 Offer 的顾问
+  requestedInvoices       Invoice[]                    @relation("InvoiceRequester") // 申请发票的顾问
+  financeApprovedInvoices Invoice[]                    @relation("InvoiceFinanceApprover") // 财务审批
+  createdContracts        Contract[]                   @relation("ContractCreator") // 签合同的顾问
+  ownedClientContacts     ClientContact[]              @relation("ClientContactOwner") // 联系人维护人
+  clientMemberships       ClientMember[]               @relation("ClientMemberUser") // 客户共享代表
+  projectMemberships      ProjectMember[]              @relation("ProjectMemberUser") // 项目组成员
+  stageEventsActed        ProjectCandidateStageEvent[] @relation("StageEventActor") // v0.7.39: 阶段事件 actor
+  // M2-5 / v0.8.40+: 小有随手记 (Xiaoyou Note) - 顾问快速记录笔记, 可关联候选人/项目
+  xiaoyouNotes            XiaoyouNote[]                @relation("XiaoyouNoteAuthor") // 自己创建的笔记
+  xiaoyouNotesUpdated     XiaoyouNote[]                @relation("XiaoyouNoteLastEditor") // 最后编辑的笔记
+  // M2-6 / v0.8.41+: P1-4 猎头知识库 (Knowledge Base) - 行业知识结构化存储 + 版本控制
+  knowledgeEntries        KnowledgeEntry[]             @relation("KnowledgeEntryAuthor")
+  knowledgeVersions       KnowledgeVersion[]           @relation("KnowledgeVersionAuthor")
+  // v0.8.42 M3 阶段二 P2 #12: 推荐模板分类 (EmailTemplate) - 顾问创建的邮件模板
+  emailTemplates          EmailTemplate[]              @relation("EmailTemplateCreator")
+  // M2-2 / v0.8.42+: 用户偏好 (UserPreference) - thinking mode 档位 + 未来扩展
+  preference              UserPreference?
+  // M2-3 / v0.8.43+: 多轮上下文会话 (XiaoyouSession) - 顾问创建/恢复的多轮 chat
+  xiaoyouSessions         XiaoyouSession[]             @relation("XiaoyouSessionOwner")
+
+  // v0.7.8: 上下级关系 (OKR 上下级编辑权限用)
+  // 上级 (manager) 可以编辑下级 (subordinate) 的 OKR
+  managerId    String?
+  manager      User?   @relation("UserManager", fields: [managerId], references: [id])
+  subordinates User[]  @relation("UserManager")
+
+  // v0.8.48: 多角色 — UserRole 多对多表, 1 个 user 可同时持多个 role (admin + advisor + leader + boss + finance)
+  // User.role 保留为主角色 / 默认展示 role (activeRole 没设时 fallback)
+  userRoles UserRole[] @relation("UserRoleUser")
+
+  // 2026-12-28: 补回生产库已有列 (头像缩写), 之前只在库里没进 schema, 缺了会被 db push 删列
+  initials String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([role])
+  @@index([phone])
+}
+
+// v0.8.48: User 多角色表 (1 user → N roles)
+// 决策: 不改 User.role 字段 (主角色/默认展示 role, 跟 ROLE_PERMISSION_MAP 兜底兼容)
+//   - 5 个角色: admin / advisor / leader / boss / finance
+//   - 启用场景: 维护者 (u-9) 一人 = admin + advisor + leader + boss + finance 全绑上
+//   - UI 切角色写 cookie activeRole, 鉴权走 hasRole(activeRole, allowedRoles[])
+//   - User.role 字段保留 (activeRole fallback / 老代码兼容), 新增角色通过 UserRole 表 INSERT
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("UserRoleUser", fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, role])
+  @@index([userId])
+}
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// Role: advisor, leader, boss, admin
+//enum String {
+//  advisor
+//  leader
+//  boss
+//  admin
+//}
+
+model Workspace {
+  id           String  @id @default(cuid())
+  name         String
+  feishuCorpId String?
+
+  users               User[]
+  candidates          Candidate[]
+  clients             Client[]
+  projects            Project[]
+  okrs                Okr[]
+  // v0.8.42 M3 阶段二 P2 #12: 推荐模板分类
+  emailTemplates      EmailTemplate[]
+  // v0.7.9: 业务表反向关系
+  offers              Offer[]
+  invoices            Invoice[]
+  contracts           Contract[]
+  // M2-5 / v0.8.40+: 小有随手记 (Xiaoyou Note) - 工作区隔离
+  xiaoyouNotes        XiaoyouNote[]
+  // M2-6 / v0.8.41+: P1-4 猎头知识库 - 工作区隔离
+  knowledgeEntries    KnowledgeEntry[]
+  // M2-3 / v0.8.43+: 多轮上下文会话 (XiaoyouSession) - 工作区隔离
+  xiaoyouSessions     XiaoyouSession[]
+  // v0.8.43: P1-2 Fcg AI 推荐报告
+  fcgRecommendReports FcgRecommendReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+// =========================================================
+// 候选人 (升级: 30+ 字段, 来自 v10b parse_resume)
+// =========================================================
+model Candidate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+
+  // 基础信息
+  name     String
+  email    String?
+  phone    String?
+  gender   String?
+  age      Int?
+  location String?
+
+  // 职业
+  currentCompany  String?
+  currentPosition String?
+  currentLevel    String?
+  currentSalary   Float? // v0.7.5 新增: 当前薪资 (万), Offer 决策用
+  expectedSalary  Float? // 单位:万
+  totalWorkYears  Float?
+
+  // 结构化 JSON(从简历解析)
+  // v0.7.36 deprecated: workExperiences / projectExperiences / education 3 个 JSON 字段
+  //   - 已被 3 子表替代 (workExperiencesV2 / projectExperiencesV2 / educations relation)
+  //   - 数据迁移已完成 100% (lighthouse 端 8/8 老候选人 + 1/1 示例候选人)
+  //   - v0.7.36 起新写只走子表 (resume-sections POST 不再双存)
+  //   - 字段保留在 schema 兼容老 API, v1.0 删
+  // v0.7.38 修: prisma 4 schema 不支持 /** @deprecated */ JSDoc 注释 (报错 P1012 "not a valid field definition"), 改用行内 // 注释
+  workExperiences    String? // @deprecated use workExperiencesV2 relation (保留兼容老 API, v1.0 删)
+  projectExperiences String? // @deprecated use projectExperiencesV2 relation (保留兼容老 API, v1.0 删)
+  skills             String // 用 PG 数组
+  techStack          String?
+  education          String? // @deprecated use educations relation (保留兼容老 API, v1.0 删)
+  careerTimeline     String?
+  careerGaps         String?
+  languages          String
+  certifications     String
+
+  // 评估相关
+  managementExp      String? // {total_years, max_team_size, currently_managing}
+  industryExp        String
+  companyTierHistory String
+  businessFocus      String
+  softSkillsSignals  String
+  potentialSignals   String
+  redFlagSignals     String
+
+  // 原始
+  rawResumeText String?
+  sourceUrl     String?
+
+  // v0.7.7.7: 批量去重策略 3 (新旧并存) 关联
+  // rawResumeHistory: JSON 数组 [{capturedAt, rawText, source, mergedFromCandidateId}], 存每次重复导入的旧版本
+  rawResumeHistory      String? // 跟 rawResumeText 区分, 这是"历史版本", 当前的 rawResumeText 是最新版
+  mergedFromCandidateId String? // 如果当前 candidate 是由旧 candidate "重复导入" 产生的, 指向旧 candidate
+  dedupedAt             DateTime? // 最后一次检测为重复的时间
+
+  // v0.7.28: OA 字段对齐 (路线 A) - 候选人状态机 + 标签 + 收藏夹
+  // status default 'active' 让老数据自动归类"在库" (prisma 4 NOT NULL 必带 DEFAULT)
+  // 状态机: active (在库, 可推荐) / passive (在看机会) / interviewing (面试中)
+  //        / offered (已发 Offer) / placed (已入职) / archived (归档)
+  tags                 String? // JSON 数组 ["985", "BAT", "稳定性强"] — 来自 OA「标签」列
+  status               String  @default("active") // 候选人状态 (OA 状态列)
+  favorite             Boolean @default(false) // 收藏夹标记 (OA「加入收藏」按钮)
+  // 2026-12-22 品聘借鉴: 人才类型 (resume 简历候选人 / cc 无简历候选人 / talent 优质人才)
+  candidateType        String  @default("resume")
+  // v0.7.31: 画像匹配卡 toggle - 候选人级偏好 (维护者 13:30 决策: 默认 false)
+  // true: 下次"加入项目"时, AI 结合具体项目 JD + 候选人简历重新生成画像
+  // false: 加入项目时用候选人现有画像评分
+  autoRegenerateOnJoin Boolean @default(false) // 改名避免跟 ProjectCandidate 同名混淆
+
+  // v0.7.32: 公共人才库 (内部人才市场, 全员可见 + 一键认领)
+  // 第一次被认领时记录原始 owner, 后续二次认领保留原始 owner (维护者 18:30 B 路线决策)
+  // originalOwnerId 空 = 创建人即 owner, 第一次认领后从 owner 改派历史里追溯
+  originalOwnerId String?
+  originalOwner   User?   @relation("CandidateOriginalOwner", fields: [originalOwnerId], references: [id])
+
+  // 关联
+  ownerId              String
+  owner                User                  @relation("CandidateOwner", fields: [ownerId], references: [id])
+  projects             ProjectCandidate[]
+  communications       Communication[]
+  assessments          Assessment[]
+  offers               Offer[] // v0.7.9: 候选人 offer 记录
+  attachments          CandidateAttachment[] // v0.7.31: 附件 (OA 9 种类型)
+  // v0.7.34: 简历 3 子表 (从 workExperiences/projectExperiences/education JSON 字段迁出)
+  workExperiencesV2    WorkExperience[]
+  projectExperiencesV2 ProjectExperience[]
+  educations           Education[]
+  // v0.8.18: 任务 (D2.3 CalDAV 任务双向 #3) - 给候选人布置的跟进任务
+  tasks                Task[]
+  // M2-5 / v0.8.40+: 小有随手记 (Xiaoyou Note) - 关联到候选人的笔记
+  xiaoyouNotes         XiaoyouNote[]
+  // v0.8.43: P1-2 Fcg AI 推荐报告
+  fcgRecommendReports  FcgRecommendReport[]
+  // M5 P4 R1: Mapping promote 血缘 (target.promote → 建 candidate 时回填 candidateId)
+  mappingOrigins       MappingTarget[]
+  // M5 P4 R2: 推荐报告 (顾问向客户推荐候选人)
+  recommendations      Recommendation[]
+  // 面试分项评分 (协作/抗压/创新/文化契合): 画像四条软技能的 measured 数据源。
+  // 一个候选人可能被多轮、多位面试官重复评, 所以是 1:N 而不是塞进 Candidate 的 4 个列
+  // —— 后者会把"最新一次覆盖历史", 丢失趋势与分歧信息。
+  interviewScores      InterviewScore[]
+  // 2026-12-17: 面试纪要评估 (AI 读面试纪要 → 硬性条件/维度/红线/下轮问题)
+  interviewEvaluations InterviewEvaluation[]
+  // 2026-12-10 候选人偏好 (岗位相关维度白名单, 见 src/lib/preference-schema.ts)
+  //   用途: 把"这个人要什么"从顾问脑子里挪到库里, 为后续的推荐语回应与匹配加权供料
+  preferences          CandidatePreference[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([name])
+  @@index([email])
+  @@index([phone]) // 用于查重
+  @@index([mergedFromCandidateId]) // v0.7.7.7 重复导入关联
+}
+
+model Client {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  name        String
+  industry    String?
+  size        String?
+  funding     String?
+  tag         String    @default("PS")
+  health      String    @default("GOOD")
+  // 2026-12-28 品聘借鉴: 客户关注 (「我关注的客户」快捷分类)
+  favorite    Boolean   @default(false)
+
+  keyContact String?
+  revenue    String?
+
+  // v0.7.9: 客户来源 (必填, 维护者 14:46 决策: 客户来源必填)
+  source String @default("unknown")
+
+  // v0.7.28: OA 字段对齐 (路线 A) - 客户财务字段
+  // 发票抬头 (OA 发票页 19 字段之一) - 实际开票的公司名
+  invoiceTitle String?
+  // 客户公司地址 (OA 新增公司页 11 字段之一) - 跟 Project.address 区分
+  address      String?
+
+  // v0.7.30: Client 财务字段 (接 Invoice 自动化前置, 半天完成)
+  // 6 字段: 开户行/账号/税号/财务电话/公司网址/财务邮箱
+  // v0.7.30 决策: 跟 OA 客户财务页对齐, Invoice 自动化前必填
+  bankName     String? // 开户行 (例: 招商银行上海徐汇支行)
+  bankAccount  String? // 开户账号 (例: 1219 1234 5678 9012)
+  taxId        String? // 税号 (统一社会信用代码 18 位)
+  financePhone String? // 财务联系电话 (开发票联系)
+  website      String? // 公司网址 (例: https://antgroup.com)
+  financeEmail String? // 财务邮箱 (开发票发收件)
+
+  // v0.7.9: 客户维护人 (Client Member 关系 v0.7.9.11 鉴权用, 推荐/合同/发票/报表 4 页面独享)
+  maintainerId String?
+  maintainer   User?   @relation("ClientMaintainer", fields: [maintainerId], references: [id])
+
+  // =========================================================
+  // 2026-12-10 组织适配: 公司级组织画像
+  // =========================================================
+  //
+  // 为什么加这组字段:
+  //   岗位模型 (JD 要什么) 与人才模型 (这人能什么) 我们都有, 但少了一层
+  //   「这个人放到**这个组织**里行不行」—— 同一个人去 20 人创业公司与去万人大厂,
+  //   结果可能完全不同。TTC 把这一层叫「组织模型」, 是它三大模型之一。
+  //
+  // 与既有字段的分工 (不要重复存):
+  //   size        团队规模     —— 已有, 直接复用, **不重复加**
+  //   funding     融资阶段     —— 已有, 可作为 orgStage 的参考, **不重复加**
+  //   industry    行业         —— 已有, **不重复加**
+  //
+  // 取值口径 (自由文本, 枚举见 src/lib/org-profile.ts):
+  //   orgStage            组织阶段   0→1 / 1→10 / 守成 / 转型
+  //   decisionStyle       决策方式   决策快 / 中 / 慢 / 层级审批多
+  //   reportingLine       汇报层级   直属创始人 / 部门总监 / …
+  //   incentiveStructure  激励结构   现金为主 / 期权为主 / 混合
+  //   cultureKeywords     文化关键词 逗号分隔 (例: 结果导向, 高密度协作, 允许试错)
+  //
+  // 边界: 这组字段只描述**组织**, 不描述**人**;
+  //   严禁在这里塞年龄/性别/婚育/籍贯一类字段 —— 那是候选人属性, 且是合规红线。
+  orgStage           String?
+  decisionStyle      String?
+  reportingLine      String?
+  incentiveStructure String?
+  cultureKeywords    String?
+
+  projects  Project[]
+  contacts  ClientContact[] // v0.7.9: 客户联系人
+  members   ClientMember[] // v0.7.9: 客户成员 (含共享权限)
+  offers    Offer[] // v0.7.9: 客户下的候选人 Offer
+  contracts Contract[] // v0.7.9: 客户合同
+  invoices  Invoice[] // v0.7.9: 客户发票
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([maintainerId])
+}
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// ClientTag: KA, PS, PRO, MPC
+//enum String { KA PS PRO MPC }
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// ClientHealth: GOOD, FAIR, POOR
+//enum String { GOOD FAIR POOR }
+
+// =========================================================
+// 项目 (升级: 10 流程节点 + 45 状态 + 人才画像)
+// =========================================================
+model Project {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+
+  title    String
+  clientId String?
+  client   Client? @relation(fields: [clientId], references: [id])
+
+  // JD
+  jdText   String?
+  jdParsed String? // LLM 解析后的结构化 JD
+  // v0.8.50.5: 猎头 SOP 职位分析 (JSON) — 职位说明/任职资历/硬性条件/目标公司/寻访关键词等
+  //   写入时同步重算 profile 与 jdParsed, 供评分/岗位适配/推荐报告统一使用
+  jobBrief String?
+
+  // ⭐ 人才画像(维护者定制: 项目发布人输入自然语言 + LLM 提取结构化)
+  profileRaw      String? // 自然语言原文
+  profile         String? // LLM 提取的结构化画像
+  profilePresetId String? // 来源预设模板
+
+  // 财务
+  budget     Float?
+  feePercent Float?
+
+  // 状态 (升级: 10 节点 + 45 状态)
+  stage       String  @default("sourced")
+  status      String  @default("active")
+  stalledDays Int     @default(0)
+  // 2026-12-28 品聘借鉴: 项目关注 (「我关注的项目」快捷分类)
+  favorite    Boolean @default(false)
+
+  // v0.7.28: OA 字段对齐 (路线 A) - 14 核心字段
+  // 客户方联系人 (OA「客户联系人」字段) - 跟 Client 区分, 这是项目级别的具体对接人
+  clientContact   String?
+  // 优先级: P0 (紧急, 24h 启动) / P1 (正常) / P2 (低优)
+  priority        String    @default("P1")
+  // 行业 (OA 47 字段之一) - 跟 Client.industry 区分, 项目可以指定子行业
+  industry        String?
+  // 职能 (OA 47 字段之一) - jobFunction 避免 prisma function 关键字
+  jobFunction     String?
+  // 城市 (OA 47 字段之一) - 项目工作城市
+  city            String?
+  // 工作地址 (OA 47 字段之一) - 项目工作地址
+  address         String?
+  // 项目费用率 (%) - 跟 feePercent 不重复, feePercent 是合同抽成, feeRate 是项目报价率
+  feeRate         Float?
+  // 保期 (月) - 候选人入职后保期
+  guaranteeMonths Int?
+  // 2026-12-22 品聘借鉴: 预计到岗日期 (品聘 joborder.startDate)
+  dateNeeded      DateTime?
+
+  // 是否独家 - 跟客户的排他协议
+  exclusivity  Boolean @default(false)
+  // 公司规模 - 客户公司规模
+  companySize  String?
+  // 紧急原因 - priority=P0 时必填
+  urgentReason String?
+  // 薪资范围 (万元) - 项目预算薪资区间
+  salaryMin    Float?
+  salaryMax    Float?
+  // 项目亮点 (markdown) - OA「亮点」字段, 用于推荐报告
+  highlight    String?
+
+  // 关联
+  ownerId             String
+  owner               User                 @relation("ProjectOwner", fields: [ownerId], references: [id])
+  // 2026-12-15: 项目职位审核 (pending 待审核 / approved 已通过 / rejected 已驳回)
+  // 历史项目默认 approved; 新建时由 POST API 按创建者角色/上级计算初始状态
+  reviewStatus        String               @default("approved")
+  isShared            Boolean              @default(false) // 2026-12-25 品聘借鉴: 共享给全员可见 (true=所有登录用户可见, false=仅项目成员+admin)
+  reviewedById        String?
+  reviewedAt          DateTime?
+  reviewNote          String?
+  // v0.7.9: 主项目顾问 (项目修改权限之一, ownerId 是创建者)
+  mainConsultantId    String?
+  mainConsultant      User?                @relation("ProjectMainConsultant", fields: [mainConsultantId], references: [id])
+  candidates          ProjectCandidate[]
+  members             ProjectMember[] // v0.7.9: 项目组成员
+  communications      Communication[]      @relation("ProjectCommunications")
+  offers              Offer[] // v0.7.9: 项目下的候选人 Offer
+  reports             Report[]
+  // v0.8.43: P1-2 Fcg AI 推荐报告
+  fcgRecommendReports FcgRecommendReport[]
+  // M5 P4 R2: 推荐闭环
+  recommendations     Recommendation[]
+  // M2-5 / v0.8.40+: 小有随手记 (Xiaoyou Note) - 关联到项目的笔记
+  xiaoyouNotes        XiaoyouNote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  // 2026-12-28: 补回生产库已有列 (最近同步时间), 之前只在库里没进 schema, 缺了会被 db push 删列
+  lastSyncedAt DateTime?
+
+  @@index([workspaceId])
+  @@index([stage])
+  @@index([mainConsultantId])
+  @@index([reviewStatus])
+}
+
+// 10 个流程节点
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// ProjectStage: sourced, 已寻访, screened, 已沟通, interviewed, 面试中, offered, Offer, 阶段, hired, 已入职, onJob, 在职, left, 离职, paused, 暂停, rejected, 候选人拒绝, closed, 已关闭
+//enum String {
+//  sourced        // 已寻访
+//  screened       // 已沟通
+//  interviewed    // 面试中
+//  offered        // Offer 阶段
+//  hired          // 已入职
+//  onJob          // 在职
+//  left           // 离职
+//  paused         // 暂停
+//  rejected       // 候选人拒绝
+//  closed         // 已关闭
+//}
+
+// 45 种状态(在 stage 内扩展)
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// ProjectStatus: active, on_hold, cancelled, completed, failed, pending_client, ..., 还有, 40+, 个
+//enum String {
+//  active
+//  on_hold
+//  cancelled
+//  completed
+//  failed
+//  pending_client
+//  // ... 还有 40+ 个
+//}
+
+model ProjectCandidate {
+  id           String      @id @default(cuid())
+  projectId    String
+  project      Project     @relation(fields: [projectId], references: [id])
+  candidateId  String
+  candidate    Candidate   @relation(fields: [candidateId], references: [id])
+  stage        String      @default("sourced")
+  // ⭐ 核心: AI 按画像评分的结果
+  assessmentId String?
+  assessment   Assessment? @relation(fields: [assessmentId], references: [id])
+
+  // 历史
+  stageHistory String? // 时间线
+
+  // v0.8.17: 画像重新生成时间 (跟 Assessment 关联, 避免重复跑 LLM)
+  //   跑通 triggerProfileRegenerate 写入 (修复 TODO v0.7.31.1)
+  //   profileData 存画像 JSON snapshot (避免重查 Assessment 跨表 join)
+  profileRegeneratedAt DateTime?
+  profileData          String? // JSON: { level, industries, skills, ... }
+
+  // v0.7.34: 该候选人在该项目下的多轮面试
+  interviews Interview[]
+
+  // v0.7.39: 阶段事件表 (替代老的 stageHistory JSON 字段, 解决并发更新丢数据)
+  stageEvents ProjectCandidateStageEvent[]
+
+  // 2026-12-22 品聘借鉴: 阶段 + 结局 双层建模
+  //   stage 只是流程进度; outcome 表示该候选人在这条流程上的业务结局 (null = 无结局/进行中)
+  //   取值见 src/lib/outcome.ts: client_rejected | candidate_declined | passed_waiting_interview | other
+  //   outcomeReason 存原因自由文本 (例: 老板没看上 / 专业不符)
+  outcome       String?
+  outcomeReason String?
+  outcomeAt     DateTime?
+
+  // 2026-12-22 品聘借鉴: 入职/保证期 (品聘 Onboard onboardDate / probationDate)
+  onboardDate      DateTime?
+  probationEndDate DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, candidateId])
+  @@index([projectId])
+  @@index([outcome])
+}
+
+// =========================================================
+// v0.7.39: 候选人项目阶段事件表 (替代 stageHistory JSON 字段)
+// 每条 = 一次阶段变化 (fromStage → toStage), byUserId 谁改的
+// 老 stageHistory String? 字段保留 (v0.7.39 起新写只走 stageEvents), v1.0 删
+// 设计借鉴 OpenCATS status_history 单独表 (避免 JSON 字段并发更新丢数据)
+// =========================================================
+model ProjectCandidateStageEvent {
+  id                 String           @id @default(cuid())
+  projectCandidateId String
+  projectCandidate   ProjectCandidate @relation(fields: [projectCandidateId], references: [id], onDelete: Cascade)
+  fromStage          String? // null = 初始创建 (候选人首次加入项目)
+  toStage            String
+  note               String?
+  byUserId           String
+  byUser             User             @relation("StageEventActor", fields: [byUserId], references: [id])
+  at                 DateTime         @default(now())
+
+  @@index([projectCandidateId, at])
+  @@index([byUserId, at])
+}
+
+// =========================================================
+// v0.7.34: 面试表 (跟 ProjectCandidate 关联, 一对多)
+// 每条 = 1 轮面试 (初试/复试/终试/HR面), 含面试官反馈 + 评分 + 通过状态
+// 之前用 Communication.type="interview" 存 (v0.7.7 起的 interview-scheduler.ts),
+// 现在独立成表, 老 Communication.interview 暂双存, v0.7.35 迁移
+// =========================================================
+model Interview {
+  id                 String           @id @default(cuid())
+  projectCandidateId String
+  projectCandidate   ProjectCandidate @relation(fields: [projectCandidateId], references: [id], onDelete: Cascade)
+
+  // 轮次: 1=初试 2=复试 3=终试 4=HR面 5=其他
+  round Int    @default(1)
+  // 类型: phone(电话) | onsite(现场) | video(视频) | written(笔试)
+  type  String @default("onsite")
+
+  // 时间地点
+  scheduledAt DateTime
+  durationMin Int      @default(60)
+  location    String? // 视频链接 / 现场地址
+
+  // 面试官 (User.id, 可多个, 暂存 JSON 数组)
+  interviewerIds   String? // JSON: ["u-1", "u-2"]
+  // 2026-12-22 品聘借鉴: 外部/文本面试官 (品聘 interviewer 是自由文本, 如 "人事经理、销售经理")
+  interviewerNames String?
+  kpiUserId        String? // 2026-12-25 品聘借鉴: 面试 KPI 考核归属 (User.id, 可空)
+
+  // 反馈 + 评分
+  feedback       String? // 面试官自由文本
+  score          Int? // 0-100 综合分
+  recommendation String? // strong-yes | yes | maybe | no | strong-no
+  // 维度评分 (v0.7.34.1 后续加: skill/culture/communication 拆开)
+  dimensions     String? // JSON: {"skill":85,"communication":70,"culture":90}
+
+  // 状态: scheduled(已约) | completed(完成) | cancelled(取消) | no-show(没来)
+  status String @default("scheduled")
+
+  // 关联 (可选): 这次面试对应的沟通记录 (Communication.id, 老 interview type)
+  communicationId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([projectCandidateId])
+  @@index([scheduledAt])
+  @@index([status])
+}
+
+// =========================================================
+// v0.7.31: 候选人附件模块 (OA 9 种类型 - 简历原件/推荐报告/面试评估报告/
+//          背景调查/Floating 报告/学历验证/照片/录用通知书/流水证明/电话录音)
+// 文件存储走 StorageAdapter (本地 fs MVP, v0.7.32 切腾讯云 COS)
+// =========================================================
+model CandidateAttachment {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+
+  // 类型: resume | recommendation | interview-report | background-check
+  //      | floating-report | degree-verification | photo | offer-letter
+  //      | bank-statement | phone-recording
+  type String
+
+  // 文件元信息
+  filename       String // 原始文件名
+  storageKey     String // 存储路径 (本地 fs) 或 COS Key
+  storageBackend String  @default("local") // "local" | "cos" (v0.7.32+ 切)
+  sizeBytes      Int
+  mimeType       String?
+
+  // 上传者 + 备注
+  uploadedById String?
+  notes        String?
+
+  uploadedAt DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([candidateId])
+  @@index([candidateId, type])
+}
+
+// =========================================================
+// ⭐ AI 评估记录(由按画像评分 prompt 输出)
+// =========================================================
+model Assessment {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  projectId   String?
+
+  // 评分(来自 v10b + 画像 v2)
+  skillMatchScore      Int?
+  experienceMatchScore Int?
+  techDepthScore       Int?
+  educationScore       Int?
+  potentialScore       Int?
+  overallScore         Int?
+  recommendationLevel  String? // S/A/B/C
+
+  // 画像匹配 (v2 新增)
+  hardPassRate      Float?
+  experienceScoreV2 Int?
+  traitScore        Int?
+  weightedOverall   Int?
+
+  // 详情
+  matchBreakdown     String?
+  keySignalHits      String
+  redFlagHits        String
+  strengths          String
+  weaknesses         String
+  interviewQuestions String?
+
+  // 自然语言解释
+  summary           String?
+  recommendedAction String?
+
+  // LLM 元数据
+  model            String?
+  promptTokens     Int?
+  completionTokens Int?
+
+  projectCandidates ProjectCandidate[]
+
+  createdAt DateTime @default(now())
+
+  @@index([candidateId])
+  @@index([projectId])
+}
+
+// =========================================================
+// v0.7.34: 简历 3 子表 (替代 Candidate.workExperiences/projectExperiences/education JSON 字段)
+// 老 JSON 字段保留, 双存过渡, v0.7.35 数据迁移后废弃
+// =========================================================
+model WorkExperience {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  // 顺序 (时间倒序: 0=最新, 1=上次, ...)
+  order Int @default(0)
+
+  // 时间
+  startDate String? // "2020-01" / "2020.01" 灵活
+  endDate   String? // null = 至今
+  isCurrent Boolean @default(false)
+
+  // 公司 + 职位
+  company    String
+  position   String?
+  department String?
+  location   String?
+
+  // 详情
+  description      String?
+  achievements     String?
+  salary           String? // 敏感, 加密存储
+  reasonForLeaving String? // 敏感
+
+  // 元数据
+  source       String?
+  aiExtracted  Boolean @default(false)
+  aiConfidence Float?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([candidateId, order])
+}
+
+model ProjectExperience {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  order Int @default(0)
+
+  startDate String?
+  endDate   String?
+  isCurrent Boolean @default(false)
+
+  name     String
+  role     String?
+  company  String?
+  industry String?
+
+  description  String?
+  achievements String?
+  techStack    String?
+  teamSize     Int?
+
+  source       String?
+  aiExtracted  Boolean @default(false)
+  aiConfidence Float?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([candidateId, order])
+}
+
+model Education {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  order Int @default(0)
+
+  startDate String?
+  endDate   String?
+  isCurrent Boolean @default(false)
+
+  school     String
+  degree     String?
+  major      String?
+  schoolTier String? // "985" | "211" | "双一流" | "海外" | "其他"
+  location   String?
+
+  gpa     String?
+  honors  String?
+  courses String?
+
+  source       String?
+  aiExtracted  Boolean @default(false)
+  aiConfidence Float?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([candidateId, order])
+}
+
+// =========================================================
+// 沟通记录(为电话录音 + AI 转写 + 自然语言记录)
+// =========================================================
+model Communication {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  type        String    @default("call")
+  subject     String?
+  content     String?
+
+  // 电话录音相关
+  audioUrl    String?
+  durationSec Int?
+  transcript  String? // AI 转写
+  aiSummary   String? // AI 总结
+
+  // 元数据
+  direction  String? // inbound/outbound
+  occurredAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  // 2026-12-22 品聘借鉴: 备注/沟通挂流程节点 (品聘 note 带 jobsubmission 状态)
+  //   projectId = 这条沟通关联哪个项目 (可空: 候选人级沟通)
+  //   stage     = 记录时候选人所在阶段 (sourced/recommended/interview/offered/hired...)
+  projectId String?
+  project   Project? @relation("ProjectCommunications", fields: [projectId], references: [id])
+  stage     String?
+
+  // v0.8.12 D1 #9 v1.1 飞书日历同步 (双通道: 卡片 + 日历硬提醒)
+  calendarEventId    String? // 飞书日历事件 ID (创建后存, 删除/更新用)
+  calendarSyncedAt   DateTime? // 同步时间
+  calendarSyncStatus String? // "pending" | "synced" | "failed" | "scope_missing"
+
+  @@index([candidateId])
+  @@index([occurredAt])
+  @@index([calendarEventId])
+  @@index([projectId])
+}
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// CommType: call, wechat, email, meeting, note, ai_summary, AI, 生成的总结
+//enum String {
+//  call
+//  wechat
+//  email
+//  meeting
+//  note
+//  ai_summary  // AI 生成的总结
+//}
+
+// =========================================================
+// 报告(推荐/项目/背景调查/周报)
+// =========================================================
+model Report {
+  id            String  @id @default(cuid())
+  type          String
+  title         String
+  content       String
+  contentString String? // 结构化数据
+
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  candidateId String?
+
+  // 飞书推送
+  pushedFeishu Boolean   @default(false)
+  pushedAt     DateTime?
+
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([type])
+  @@index([projectId])
+  @@index([candidateId])
+}
+
+// =========================================================
+// P1-2 Fcg AI 推荐报告 (M3 阶段三, 2026-08-03)
+// 参考 ATS 标准报告模板: 7 段结构 + AI 评估 + 推荐结论
+// 7 段内容存 sections (Json), 评估维度独立字段 (便于查询/索引/导出)
+// =========================================================
+model FcgRecommendReport {
+  id String @id @default(cuid())
+
+  // 关联 (必填)
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  // 可选关联项目 (若没项目, 走"通用推荐"模式)
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id])
+
+  // 客户/公司名 (报告抬头, 自由文本)
+  clientName String // "字节跳动" / "蚂蚁集团" / "通用客户"
+  jobTitle   String // 推荐岗位名 (e.g. "高级后端工程师")
+
+  // 报告标题
+  title String // 默认 "{clientName} · {candidateName} 推荐报告"
+
+  // 7 段结构 (Json, 字段内容是 LLM 生成)
+  // 1. basicInfo:        {name, gender, age, education, workYears, major, school, location}
+  // 2. selfEvaluation:   string (5-7 条)
+  // 3. education:        Array<{period, school, major, degree}>
+  // 4. salary:           {current, expected}
+  // 5. workExperience:   Array<{period, company, position, reportTo, subordinates, responsibilities, achievements, reason}>
+  // 6. projects:         Array<{name, period, role, description}>
+  // 7. aiRecommendation: {strengths, concerns, overallScore, matchScore, recommendation, confidence, keyPoints}
+  sections String // JSON 序列化 7 段内容 (≤ 50KB)
+
+  // AI 评估独立字段 (便于索引 + 排序 + 看板)
+  overallScore   Int? // 0-100 综合评分
+  matchScore     Int? // 0-100 与项目匹配度 (无项目时为 null)
+  recommendation String // "strong_recommend" | "recommend" | "cautious" | "not_recommend"
+  confidence     Float? // 0-1 AI 置信度
+  strengths      String? // 优势 JSON array
+  concerns       String? // 顾虑 JSON array
+
+  // v0.8.50 P1-2 v1.1: 加 3 维度 (A 画像匹配度 + B 面试进度 + B Offer 概率)
+  //   A profileMatch 来自 Assessment 表 (5 维评分 / 画像 v2), 跟 matchScore (LLM 算) 区分
+  //   B interviewStage 来自 ProjectCandidate.stage (实时阶段, 报告生成时快照)
+  //   B offerProbability LLM 预测 0-1 (基于 stage + 画像 + 历史成交率)
+  profileMatch           Int? // 0-100 画像匹配度 (来自 Assessment, 真实算法, 跟 LLM 算的 matchScore 区分)
+  interviewStage         String? // "sourced" | "screened" | "interviewed" | "offered" | "hired" | "onJob" | "rejected" | "closed"
+  offerProbability       Float? // 0-1 Offer 概率 (LLM 预测)
+  offerProbabilityModel  String? // 预测用的 LLM model (e.g. "MiniMax-M3")
+  offerProbabilityReason String? // 预测理由 (1-2 句)
+
+  // LLM 元数据
+  model            String // "MiniMax-M3" 等
+  promptTokens     Int // LLM prompt token
+  completionTokens Int // LLM completion token
+  durationMs       Int // LLM 调用耗时
+
+  // 审计
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@index([candidateId])
+  @@index([projectId])
+  @@index([recommendation])
+  @@index([overallScore])
+  @@index([profileMatch])
+  @@index([offerProbability])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// ReportType: recommendation, 推荐报告, background_check, 背景调查, project_report, 项目报告, weekly_report, 周报, monthly_report, 月报, custom, 自定义
+//enum String {
+//  recommendation  // 推荐报告
+//  background_check // 背景调查
+//  project_report  // 项目报告
+//  weekly_report    // 周报
+//  monthly_report   // 月报
+//  custom           // 自定义
+//}
+
+// =========================================================
+// ⭐ 人才画像预设模板 (维护者: 9 个常用岗位预设)
+// =========================================================
+model TalentProfilePreset {
+  id          String  @id @default(cuid())
+  name        String // "架构师 P7" / "高级产品经理" / "校招通用"
+  category    String // tech / product / design / bd / operations / fresh
+  description String? // 一句话描述
+
+  // 自然语言原文(用户首次看到的示例)
+  rawText String
+  // LLM 提取的结构化画像
+  profile String
+
+  // 元数据
+  isBuiltIn   Boolean @default(true) // 系统预设 vs 用户自定义
+  workspaceId String? // null = 全局,  = id = workspace 自定义
+  createdById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([category])
+  @@index([workspaceId])
+}
+
+// 9 个预设模板的 seed 数据
+// 1. 架构师 P7
+// 2. 后端 P6
+// 3. 前端 P5
+// 4. 高级产品经理
+// 5. UI/UX 设计师
+// 6. BD 销售
+// 7. 校招通用
+// 8. 管培生
+// 9. 运营经理
+
+// =========================================================
+// ⭐ 顾问 OKR (维护者新加)
+// =========================================================
+model Okr {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+
+  // 时间维度
+  period      String // weekly / monthly / quarterly
+  periodStart DateTime
+  periodEnd   DateTime
+
+  // 目标(Objective) + 关键结果(Key Results)
+  objective  String
+  keyResults String // [{name, target, current, weight, unit}]
+
+  // 状态
+  status   String @default("active")
+  progress Float  @default(0) // 0-1
+  health   String @default("on_track")
+
+  // 自动化
+  autoTrack     Boolean @default(true) // 从候选人/项目数据自动跟踪
+  trackingRules String? // [{dataSource: "candidates|projects|revenue", filter: {}, aggregation: "count|sum"}]
+
+  // 同步
+  pushedFeishu Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([period])
+  @@index([workspaceId])
+}
+
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// OkrPeriod: weekly, monthly, quarterly, yearly
+//enum String { weekly monthly quarterly yearly }
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// OkrStatus: draft, active, completed, archived
+//enum String { draft active completed archived }
+// v0.6.0 SQLite 兼容: enum 改为 String 字段
+// OkrHealth: on_track, at_risk, behind, done
+//enum String { on_track at_risk behind done }
+
+// =========================================================
+// 飞书集成
+// =========================================================
+model FeishuIntegration {
+  id          String   @id @default(cuid())
+  workspaceId String   @unique
+  appId       String
+  appSecret   String // 加密存储
+  corpId      String?
+  // 配置
+  notifyOn    String? // 哪些事件触发飞书推送
+  // 状态
+  isActive    Boolean  @default(true)
+  installedAt DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+}
+
+// =========================================================
+// 忘记密码 · 自助重置 (2026-11-25 维护者拍板)
+// 流程: 填手机号 → 生成 6 位码 → 飞书推给管理员 → 拿码重置 → 强制改密
+// 安全: code 只存 sha256 (不存明文) / 15 分钟有效 / 5 次尝试上限 / 用后作废
+// =========================================================
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  phone       String
+  codeHash    String // sha256(6位码), 绝不明文落库
+  status      String    @default("pending") // pending / used / expired / cancelled
+  attempts    Int       @default(0) // 错误尝试次数, >=5 作废
+  expiresAt   DateTime
+  usedAt      DateTime?
+  deliveredBy String? // feishu / none
+  deliveredAt DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([phone, status])
+  @@index([expiresAt])
+}
+
+model FeishuNotification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String? // 推送给谁
+  type        String // candidate_update / project_progress / ai_report / okr_alert
+  payload     String
+  status      String    @default("pending") // pending / sent / failed
+  feishuMsgId String?
+  errorMsg    String?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, status])
+}
+
+// =========================================================
+// 审计日志 (v0.7.33 扩展字段)
+// 老字段保留 (workspaceId/resource/metadata/ip), 新增 method/path/statusCode/durationMs/errorMsg/oldValue/newValue/resourceType
+// =========================================================
+model AuditLog {
+  id           String   @id @default(cuid())
+  workspaceId  String? // v0.7.33 改 optional (单 workspace 业务可以为空)
+  userId       String?
+  action       String
+  method       String? // HTTP method (POST/PUT/DELETE/PATCH)
+  path         String? // URL path
+  resourceType String?
+  resourceId   String?
+  oldValue     String? // JSON 序列化
+  newValue     String? // JSON 序列化
+  statusCode   Int?
+  ipAddress    String?
+  userAgent    String?
+  durationMs   Int?
+  errorMsg     String?
+  // 老字段保留 (向后兼容, 不删)
+  resource     String?
+  metadata     String?
+  ip           String?
+  createdAt    DateTime @default(now())
+
+  @@index([workspaceId, action])
+  @@index([userId])
+  @@index([action])
+  @@index([resourceType, resourceId])
+  @@index([createdAt])
+}
+
+// =========================================================
+// ⭐ LLM 面板 (D1 工具 #10) — 多 provider × 多 model × 多 key
+// 规格: 7-ai-tools-spec/10-llm-settings-panel.md
+// 决策: AES-256-GCM 加密 + 只 admin 能改 (2026-07-14 维护者敲定)
+// 用途: 管理员可视化配置 LLM, 拖拽改优先级, 用量监控, 80% 配额告警
+// =========================================================
+
+// API Format (跟规格文档对应,SQLite 不支持 enum 用 String)
+// "openai_compatible" / "anthropic_native" / "custom"
+
+// 大模型服务商 (openai / deepseek / minimax / qwen ...)
+model LLMProvider {
+  id          String  @id @default(cuid())
+  workspaceId String? // null = 全局, = id = workspace 级
+
+  // 标识
+  name        String // "minimax" / "openai" / "deepseek" / "qwen"
+  displayName String // "MiniMax (国内)" / "OpenAI (海外)"
+  apiFormat   String // "openai_compatible" / "anthropic_native" / "custom"
+  baseURL     String? // "https://api.minimax.chat/v1"
+  description String?
+  iconUrl     String?
+
+  // 状态
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  models LLMModel[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@index([name])
+}
+
+// 模型 (provider 下的具体 model,如 MiniMax-M3 / gpt-4o)
+model LLMModel {
+  id         String      @id @default(cuid())
+  providerId String
+  provider   LLMProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  // 标识
+  name        String // "MiniMax-M3" / "gpt-4o" / "claude-3-5-sonnet"
+  displayName String // "MiniMax M3 (旗舰, 推理强)"
+  description String?
+
+  // 能力
+  contextWindow  Int     @default(8192)
+  supportsJson   Boolean @default(true)
+  supportsStream Boolean @default(true)
+  supportsTools  Boolean @default(false)
+  hasThinking    Boolean @default(false) // M3 / Claude / DeepSeek-R1 都有
+
+  // 默认参数
+  defaultTemperature Float? @default(0.3)
+  defaultMaxTokens   Int?   @default(4000)
+
+  // 用途场景
+  useCases  String? // JSON: ["jd_parse", "resume_parse"]
+  isDefault Boolean @default(false) // 1 个 provider 内只能 1 个 default
+
+  // 状态
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  keys LLMKey[]
+
+  @@unique([providerId, name])
+  @@index([providerId])
+}
+
+// API Key (AES-256-GCM 加密存储,绝不返明文)
+model LLMKey {
+  id      String   @id @default(cuid())
+  modelId String
+  model   LLMModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  // 凭据 (密文 + 提示)
+  keyCipher String // AES-256-GCM 加密的密文 (base64: [iv 12B][tag 16B][cipher])
+  keyHint   String // 只显示后 4 位: "sk-cp-...KeUiiJA"
+
+  // 角色 + 优先级 (拖拽排序:数字越小越优先,1 = primary)
+  role     String // "primary" / "secondary" / "tertiary"
+  priority Int    @default(100)
+
+  // 配额 + 用量监控
+  quotaMonthlyTokens Int? // 月配额上限, 监控用 (null = 未知)
+  usedTokens         Int     @default(0) // 本月已用 tokens
+  lastResetMonth     Int? // 跟踪配额重置 (1-12)
+  alertSent80        Boolean @default(false) // 80% 告警已推 (避免重复)
+  alertSent95        Boolean @default(false) // 95% 告警已推
+
+  // 状态
+  isActive     Boolean   @default(true)
+  isDead       Boolean   @default(false) // 硬错误后 mark dead
+  deadReason   String?
+  lastUsedAt   DateTime?
+  lastErrorAt  DateTime?
+  lastErrorMsg String?
+
+  // 元数据
+  note        String? // "公司主 key" / "个人备用"
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  usages LLMUsage[]
+
+  @@index([modelId])
+  @@index([priority])
+  @@index([modelId, isActive, isDead])
+  @@index([role]) // 2026-12-28: 生产库已有 LLMKey_role_idx, 补回避免 db push 删索引
+}
+
+// 用量日志 (每次 LLM 调用一条,用于 80% 告警 + 报表)
+model LLMUsage {
+  id    String @id @default(cuid())
+  keyId String
+  key   LLMKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+
+  // 调用信息
+  promptTokens     Int     @default(0)
+  completionTokens Int     @default(0)
+  totalTokens      Int     @default(0)
+  latencyMs        Int? // 调用耗时
+  status           String  @default("ok") // "ok" / "error"
+  errorMsg         String? // 失败原因
+
+  // 元数据 (用于按 model/provider 聚合)
+  modelName    String? // "MiniMax-M3"
+  providerName String? // "minimax"
+  caller       String? // "parse_jd" / "score_candidate" / "admin_test"
+
+  // 关联 (可选)
+  candidateId String?
+  projectId   String?
+  userId      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([keyId, createdAt])
+  @@index([modelName, createdAt])
+  @@index([caller, createdAt])
+}
+
+// =========================================================
+// M2-8 平台化基础: LLM 用量日志 (QuotaGuard 专用, 跟 LLMUsage 区分)
+// 区别于 LLMUsage:
+//   - LLMUsage: 业务用, 走 trackUsage 写入, 包含 caller/candidateId/projectId
+//   - LLMUsageLog: 平台用, QuotaTracker.recordUsage 写入, 强调 quota 监控
+//     - model 字段 (冗余 LLMModel.name 方便按模型聚合, 不 join)
+//     - success 布尔 (vs LLMUsage.status 字符串, 平台关注 yes/no)
+//     - errorCode (vs LLMUsage.errorMsg, 平台关注分类: 401/403/429/5xx)
+// =========================================================
+model LLMUsageLog {
+  id               String   @id @default(cuid())
+  keyId            String
+  model            String
+  promptTokens     Int
+  completionTokens Int
+  totalTokens      Int
+  success          Boolean
+  errorCode        String?
+  latencyMs        Int
+  createdAt        DateTime @default(now())
+
+  @@index([keyId, createdAt])
+  @@index([createdAt])
+}
+
+// =========================================================
+// ⭐ 朋友圈招聘分享链接 (D1 工具 #12) — T3.4
+// 规格: docs/t3-4-job-share-spec.md
+// 决策: HR/顾问输入 JD + 脱敏设置 → 生成分享 token + 二维码 + 海报
+//       候选人扫码/点链接 → 看到脱敏 JD → 一键投递简历 → 顾问收飞书通知
+// =========================================================
+
+model JobShare {
+  id          String    @id @default(cuid())
+  projectId   String // 关联 Project.id (不建外键,SQLite 性能 + 软关联)
+  jdText      String // JD 原文 (脱敏前的"完整"版本,只对 admin 可见)
+  shareToken  String    @unique // 公开访问的 token, 32 字符 hex
+  hideCompany Boolean   @default(true) // 隐藏公司名 → 候选人页显示 "XX 公司"
+  hideAddress Boolean   @default(true) // 隐藏具体地址 → 自动 mask 到 县/区
+  region      String? // HR 填的大致区域 (例: "上海徐汇区")
+  expiresAt   DateTime? // 过期时间,默认 30 天
+  clickCount  Int       @default(0) // 候选人访问次数
+  applyCount  Int       @default(0) // 候选人投递次数
+  createdById String // 创建者 userId (HR/顾问)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  applications JobApplication[]
+
+  @@index([shareToken])
+  @@index([projectId])
+  @@index([createdById])
+}
+
+// =========================================================
+// v0.8.18: 任务 (D2.3 CalDAV 任务双向 #3)
+// 范围: 整模块新建, 跟 v0.7.5x Communication 同等量级
+// 字段 (8 核心):
+//   - workspaceId: 多 workspace 支持
+//   - title: 任务标题
+//   - description: 详细描述 (可选)
+//   - dueDate: 截止时间 (可选)
+//   - completedAt: 完成时间 (可选, 标记完成时填)
+//   - priority: 1-9 (1=最高, 5=中, 9=最低, 跟 iCalendar PRIORITY 一致)
+//   - status: NEEDS-ACTION / IN-PROCESS / COMPLETED / CANCELLED
+//   - assigneeId: 接手人 userId (可选, 不接则 assigneeId = ownerId)
+//   - candidateId: 关联候选人 (可选, e.g. 给 c-1 布置 "约面" 任务)
+//   - ownerId: 创建人 userId (必填, 任务归属)
+//   - externalUid: 飞书 CalDAV 任务 UID (e.g. "abc-123@feishu.cn"), 双向同步用
+//   - externalEtag: 飞书 CalDAV 任务 ETag, 双向同步冲突检测用
+//   - externalCalendarUrl: 飞书 CalDAV 任务 URL, 双向同步定位用
+// =========================================================
+model Task {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  description String?
+  dueDate     DateTime?
+  completedAt DateTime?
+  priority    Int       @default(5) // 1-9, 跟 iCalendar 一致
+  status      String    @default("NEEDS-ACTION") // NEEDS-ACTION / IN-PROCESS / COMPLETED / CANCELLED
+
+  // 接手人 (可选, 不接则默认 = ownerId)
+  assigneeId  String?
+  // 关联候选人 (可选)
+  candidateId String?
+  candidate   Candidate? @relation(fields: [candidateId], references: [id])
+  // 创建人 (必填)
+  ownerId     String
+
+  // v0.8.18: 飞书 CalDAV 同步字段
+  externalUid         String?   @unique // iCal UID
+  externalEtag        String? // 冲突检测
+  externalCalendarUrl String? // 飞书 CalDAV 任务 URL
+  externalSyncedAt    DateTime? // 最后同步时间
+  externalSyncStatus  String?   @default("pending") // pending / synced / failed / deleted
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([ownerId])
+  @@index([assigneeId])
+  @@index([candidateId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([externalUid])
+}
+
+model JobApplication {
+  id             String   @id @default(cuid())
+  shareId        String // 关联 JobShare.id
+  share          JobShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  candidateName  String
+  candidatePhone String?
+  candidateEmail String?
+  resumeText     String?
+  message        String?
+  source         String   @default("job_share") // 投放渠道标识
+  createdAt      DateTime @default(now())
+
+  @@index([shareId])
+  @@index([createdAt])
+}
+
+// ================================================================
+// v0.7.9: 15 条业务规则 (维护者 14:46 决策) - 4 条 P0 实施
+// 1. Offer 状态人才锁定 (不能再加新项目)
+// 3. 申请发票后锁定 Offer, 只有财务/admin 改
+// 4. 只有创建者/主项目顾问/有部门权限能改项目
+// 11. 客户维护人独享 4 页面 (推荐/合同/发票/报表)
+// 配套新增 finance role (示例用户一人 5 角色)
+// ================================================================
+
+// Offer 候选人 offer 状态 (与 ProjectCandidate.stage='offer' 关联)
+model Offer {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  clientId    String?
+  client      Client?   @relation(fields: [clientId], references: [id])
+
+  // Offer 内容
+  position   String
+  salary     Float // 年薪 (元)
+  startDate  DateTime?
+  expireDate DateTime?
+
+  // 2026-12-22 品聘借鉴: 承诺费用 / 费率 / 薪资结构 (品聘 OfferSign fee / salaryStructure)
+  fee             Float? // 承诺费用 (元)
+  feeRate         Float? // 费率 (%)
+  salaryStructure String? // 薪资结构说明 (例: 8000*18+2000*6)
+
+  // 状态机 (v0.7.9.3: #3 发票锁定)
+  // draft → issued → accepted → invoiced → closed
+  status       String  @default("draft")
+  // 2026-12-27 品聘借鉴: 候选人离职办理进度 (null=未标记 / resigning=离职办理中 / done=已离职)
+  resignStatus String?
+
+  // 发票关联 (2026-12-22: invoiceId 保留为「主关联」; 多张发票走 InvoiceOffer 多对多)
+  invoiceId    String?
+  invoice      Invoice?       @relation(fields: [invoiceId], references: [id])
+  invoiceLinks InvoiceOffer[]
+
+  // 操作人
+  createdById       String // 出 Offer 的顾问
+  createdBy         User    @relation("OfferCreator", fields: [createdById], references: [id])
+  ownerConsultantId String? // 当前负责顾问 (维护者决策: 出 Offer 顾问和其上级能看到)
+
+  // 状态切换历史 (JSON 数组, [{from, to, by, at, note}])
+  statusHistory String? @default("[]")
+
+  // 备注
+  note String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([candidateId])
+  @@index([projectId])
+  @@index([clientId])
+  @@index([status])
+  @@index([createdById])
+}
+
+// Invoice 发票 (v0.7.9.3: #3 申请发票后锁定 Offer)
+model Invoice {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id])
+
+  // 发票金额 (元)
+  amount    Float
+  taxRate   Float @default(0.06) // 默认 6% 增值税
+  taxAmount Float @default(0)
+
+  // 2026-12-22 品聘借鉴: 付款方式 (全款/首款/尾款) + 预计收款日期
+  kind    String? // 全款 / 首款 / 尾款
+  dueDate DateTime? // 预计收款日期
+
+  // 2026-12-28: 生产库已存在的两列 (此前直接 db push 进库但没进仓库 schema), 补回 schema 防止 db push 误删
+  invoiceTitle String? // 发票抬头 (客户开票名称)
+  invoiceType  String? // 发票类型 (专票 / 普票)
+  taxNo        String? // 2026-12-28: 补回生产库已有列 (税号), 缺了会被 db push 删列
+
+  // 状态: requested / issued / paid / cancelled
+  status String @default("requested")
+
+  // 申请 + 审批链
+  requestedById       String // 顾问申请
+  requestedBy         User      @relation("InvoiceRequester", fields: [requestedById], references: [id])
+  requestedAt         DateTime  @default(now())
+  financeApprovedById String? // 财务审批
+  financeApprovedBy   User?     @relation("InvoiceFinanceApprover", fields: [financeApprovedById], references: [id])
+  financeApprovedAt   DateTime?
+  // 2026-12-22 品聘借鉴: 开票/收款时间与实收金额 (流转 requested→issued→paid)
+  issuedAt            DateTime?
+  paidAt              DateTime?
+  paidAmount          Float?
+
+  // 关联 offer (1 invoice 可能有多个 offer)
+  offers      Offer[]
+  // 2026-12-22 品聘借鉴: 发票 ↔ Offer 多对多 (首款/尾款 多张发票对应同一 Offer) + 业绩分配
+  offerLinks  InvoiceOffer[]
+  allocations InvoiceAllocation[]
+  // 2026-12-28: 收款/退款流水 (生产库已有表, 补回 schema)
+  payments    InvoicePayment[]
+  refunds     InvoiceRefund[]
+
+  // 2026-12-27 品聘借鉴: 保证期未通过退款/红冲 (品聘「退款发票 / 部分退款」)
+  refundAmount Float?
+  refundedAt   DateTime?
+  refundNote   String?
+
+  // 备注
+  note          String?
+  invoiceNumber String? // 财务开的真实发票号
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([status])
+}
+
+// 2026-12-22 品聘借鉴: 发票 ↔ Offer 多对多 (分期首款/尾款多张发票对应同一 Offer)
+model InvoiceOffer {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  offerId   String
+  offer     Offer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([invoiceId, offerId])
+  @@index([invoiceId])
+  @@index([offerId])
+}
+
+// 2026-12-22 品聘借鉴: 业绩分配 (品聘发票 history 里的多人分成比例, 如 Administrator 30%)
+model InvoiceAllocation {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  userId   String?
+  userName String? // 外部/历史名字 (品聘 "Administrator")
+  percent  Float?
+  amount   Float?
+  // 2026-12-22 品聘借鉴: 分批发放 (品聘 PayStep 1/2/3 + 各步日期)
+  payStep  Int       @default(1)
+  paidAt   DateTime?
+  note     String?
+  // 2026-12-28: 补回生产库已有列 (业绩扣回时间), 缺了会被 db push 删列
+  clawbackAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+// Contract 合同 (v0.7.9.11: 4 页面鉴权之一)
+model Contract {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id])
+  projectId   String? // 关联项目 (可选)
+
+  // 合同内容
+  title     String
+  amount    Float
+  startDate DateTime?
+  endDate   DateTime?
+  fileUrl   String? // 合同 PDF 文件
+
+  // 状态: draft / signed / expired / cancelled
+  status String @default("draft")
+
+  createdById String
+  createdBy   User   @relation("ContractCreator", fields: [createdById], references: [id])
+
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([projectId])
+}
+
+// ClientContact 客户联系人 (v0.7.9.9: 创建者=维护者)
+model ClientContact {
+  id       String  @id @default(cuid())
+  clientId String
+  client   Client  @relation(fields: [clientId], references: [id])
+  name     String
+  phone    String?
+  email    String?
+  position String? // 职位
+  notes    String?
+
+  // v0.7.9.9 决策: 创建者 = 维护者 (不再单独设置, 避免不一致)
+  // ownerId 字段保留 (维护者实战 4 角色同账号场景下, ownerId=createdById=updaterId)
+  ownerId String
+  owner   User   @relation("ClientContactOwner", fields: [ownerId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([clientId])
+  @@index([ownerId])
+}
+
+// ClientMember 客户成员 (v0.7.9.10 + v0.7.9.11: 共享权限)
+model ClientMember {
+  id       String @id @default(cuid())
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+  userId   String
+  user     User   @relation("ClientMemberUser", fields: [userId], references: [id])
+
+  // 角色: owner (主维护人) / viewer (共享代表, 只看联系人看不到联系方式) / custom
+  role        String @default("viewer")
+  // 访问级别: name_only (只看到名字/职位) / full (看到全部含联系方式)
+  accessLevel String @default("name_only")
+
+  // 邀请人 + 时间
+  invitedById String?
+  invitedAt   DateTime  @default(now())
+  expiresAt   DateTime? // 可选: 临时共享
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([clientId, userId])
+  @@index([clientId])
+  @@index([userId])
+}
+
+// ProjectMember 项目组成员 (v0.7.9.2: #2 只有项目组成员能加人到项目)
+model ProjectMember {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+  userId    String
+  user      User    @relation("ProjectMemberUser", fields: [userId], references: [id])
+
+  // 角色: owner (主顾问) / consultant (组员顾问) / contributor (协作)
+  role String @default("consultant")
+
+  joinedById String // 谁把成员加进来
+  joinedAt   DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+// StageAdviceLog 智能 stage 推进建议日志 (v0.7.5x 新增, v0.7.5x.1 加 reject reason 埋点)
+// LLM 每次给候选人的 stage 建议 + HR 接受/拒绝决策, 用于训练数据积累
+// v0.7.5x.1 增量: HR 拒绝时记 reasonCode (6 预设 + other) + reason (≤200 字自由输入)
+//   → 6 个月后训本地小模型时, reject reason 是 reward signal, 帮模型学会"什么时候不该建议"
+model StageAdviceLog {
+  id                   String    @id @default(cuid())
+  projectCandidateId   String
+  candidateId          String
+  currentStage         String // 建议时的当前 stage
+  suggestedStage       String // LLM 建议的下一 stage (或 "null")
+  reason               String // 建议理由 (≤30 字)
+  confidence           Float // 0~1
+  alert                String? // 流失预警
+  // HR 决策 (后续 PATCH 时更新)
+  hrDecision           String? // 'accepted' / 'rejected' / 'expired'
+  hrDecisionAt         DateTime?
+  finalStage           String? // HR 接受后实际推进到的 stage
+  // v0.7.5x.1: reject reason 埋点
+  hrDecisionReasonCode String? // 'candidate_not_ready' | 'mismatch_skill' | 'location_issue' | 'comp_mismatch' | 'client_changed' | 'candidate_declined' | 'other'
+  hrDecisionReason     String? // HR 拒绝时的具体原因 (≤200 字, other 时必填)
+  // LLM 元数据
+  llmModel             String
+  llmLatencyMs         Int
+  llmTokensInput       Int
+  llmTokensOutput      Int
+  createdAt            DateTime  @default(now())
+
+  @@index([projectCandidateId])
+  @@index([candidateId])
+  @@index([hrDecision])
+  @@index([hrDecisionReasonCode]) // v0.7.5x.1: 训练数据按 reason 分布抽样
+  @@index([createdAt])
+}
+
+// v0.8.6: 公司信息设置 (参考同类 ATS /settings/company, 管理员 + boss 可设置)
+// 一个 workspace 一条 CompanySetting 记录
+model CompanySetting {
+  id                          String   @id @default(cuid())
+  workspaceId                 String   @unique
+  // 文字字段 (8 字段中的 4 个文字)
+  shortName                   String? // 公司简称
+  companyUrl                  String? // 公司地址 (例如 example.com)
+  meetingRoomRememberUsername Boolean  @default(true) // 会议室设置: 记住用户名
+  // 图片字段 (8 字段中的 4 个 logo/轮播/背景, data URI 或 URL)
+  loginLogo                   String? // 登录页 Logo (32x32 png/ico)
+  navLogo                     String? // 顶部导航栏 Logo
+  favicon                     String? // 网站图标 (32x32 png/ico)
+  loginCarousel               String? // 登录页轮播图 (<1MB, 16:10)
+  loginBackground             String? // 登录页背景图 (<1MB, 16:10)
+  // v0.8.8: 本地化 (参考同类 ATS /settings/localization, 6 字段)
+  defaultLanguage             String   @default("zh-CN") // "zh-CN" | "en" | "zh-TW"
+  weekStart                   String   @default("monday") // "monday" | "sunday"
+  dateFormat                  String   @default("YYYY/MM/DD") // "YYYY/MM/DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD"
+  resumeDateFormatEn          String   @default("Jan 2024") // "Jan 2024" | "January 2024" | "2024-01" | "2024/01"
+  timeFormat                  String   @default("24h") // "12h" | "24h"
+  fiscalYearStartMonth        Int      @default(1) // 1-12
+  // v0.8.9: 主题样式 (参考同类 ATS /settings/theme, 4 字段)
+  themeNavBgColor             String   @default("#4f46e5") // 导航栏背景色 (6 选 1)
+  themeSidebarBgColor         String   @default("#ffffff") // 侧边栏背景色
+  themeDarkLogo               String? // 深色主题下的 Logo (data URI)
+  themeAllowUserCustom        Boolean  @default(true) // 允许用户自定义主题
+  // v0.8.14: 日历设置 (参考同类 ATS /settings/calendar, 3 字段)
+  calendarDefaultView         String   @default("week") // "day" | "week" | "month"
+  calendarTaskReminder        Int      @default(15) // 提前 N 分钟
+  calendarTaskShare           String   @default("private") // "private" | "team" | "public"
+  // 元数据
+  updatedBy                   String? // 最后修改人 userId
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+}
+
+// v0.8.10: 招聘渠道 (参考同类 ATS /settings/channel, 19 渠道字典)
+// 候选人的 source 字段从这里取; workspaceId = null 表示全局内置渠道
+// workspaceId 非空 表示该 workspace 自定义渠道
+model Channel {
+  id          String   @id @default(cuid())
+  workspaceId String? // null = 内置, 非空 = workspace 自定义
+  code        String // 渠道代码: linkedin / liepin / bosszhipin / wechat / referral ...
+  nameZh      String // 中文名
+  nameEn      String // 英文名
+  status      String   @default("enabled") // "enabled" | "disabled"
+  order       Int      @default(0) // 排序 (表格按 ID 排, 我们按 order 排)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@unique([workspaceId, code])
+  @@index([workspaceId, status, order])
+}
+
+// v0.8.11: 系统参数 (参考同类 ATS /settings/params, 4 类字典 + 树状)
+// 简历解析 + 标签的核心数据源; 4 个分类: industry / function / level / city
+// 树状结构 (parentId 指向父节点), 只能选叶节点
+model Dictionary {
+  id        String   @id @default(cuid())
+  category  String // "industry" | "function" | "level" | "city"
+  parentId  String? // 父节点 (null = 根)
+  code      String // 代码 (e.g. "internet", "frontend", "P5", "beijing")
+  nameZh    String // 中文名
+  nameEn    String? // 英文名
+  order     Int      @default(0) // 同级排序
+  isLeaf    Boolean  @default(false) // 只能选叶节点 (限制)
+  status    String   @default("enabled") // "enabled" | "disabled"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([category, code])
+  @@index([category, parentId, order])
+  @@index([category, status])
+}
+
+// v0.8.5: 错误监控 (B1 自建 error 监控, 不依赖 Sentry)
+// 客户端 / 服务端未捕获错误都推这表, 高频错误聚合后推 P1 飞书告警
+model ErrorLog {
+  id                String    @id @default(cuid())
+  level             String // 'error' | 'warn' | 'info'
+  source            String // 'client' | 'server' | 'api' | 'webhook'
+  message           String // 错误信息 (≤500 字)
+  stack             String? // 堆栈 (≤4000 字)
+  // 上下文
+  userId            String? // 谁触发的 (客户端拿 session.id)
+  url               String? // 客户端 URL 或服务端 API path
+  method            String? // HTTP method (GET/POST/...)
+  statusCode        Int? // 4xx/5xx
+  userAgent         String? // 客户端 UA
+  // 来源标记
+  fingerprint       String // 错误指纹 (message + stack 第一行 hash), 用于聚合
+  count             Int       @default(1) // 同一 fingerprint 重复次数
+  firstSeenAt       DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+  // 飞书告警状态
+  feishuNotified    Boolean   @default(false) // 已推过 P1 卡片
+  feishuNotifyCount Int       @default(0)
+  // 解决状态 (维护者手动 ack)
+  resolved          Boolean   @default(false)
+  resolvedBy        String?
+  resolvedAt        DateTime?
+  // 时间
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  @@index([level, createdAt])
+  @@index([source, createdAt])
+  @@index([fingerprint, lastSeenAt]) // 聚合
+  @@index([userId, createdAt])
+  @@index([feishuNotified, createdAt])
+  @@index([resolved, createdAt])
+}
+
+model XiaoyouChatMessage {
+  id           String   @id @default(cuid())
+  sessionKey   String // 跨平台 session 标识, e.g. `${userId}:${candidateId}` 或 `${userId}:general`
+  userId       String // 冗余存 userId 便于按用户查询
+  role         String // 'user' | 'assistant' | 'tool'
+  content      String // 文本内容 (多模态: 图片走 imageUrl 字段)
+  imageUrl     String? // v0.8.4 多模态: 上传图片的 URL (本地 /uploads/xiaoyou/xxx.png 或 base64 data URI)
+  // 工具调用元数据 (assistant + tool 消息)
+  toolCalls    String? // JSON 序列化: Array<{ name, args, result }>
+  toolName     String? // tool 消息的 name (OpenAI tool result 格式)
+  toolCallId   String? // tool 消息的 tool_call_id
+  // 来源 (web | feishu), 用于反向通道 v2 区分
+  source       String   @default("web") // 'web' | 'feishu'
+  // 飞书消息元数据 (source='feishu' 时填)
+  feishuChatId String? // oc_xxx
+  feishuMsgId  String? // om_xxx
+  createdAt    DateTime @default(now())
+
+  @@index([sessionKey, createdAt]) // 查某 session 最近 N 条
+  @@index([userId, createdAt]) // 查某用户所有 session
+  @@index([createdAt]) // 定期清理过期 (e.g. 90 天)
+  @@index([source])
+}
+
+// =========================================================
+// M2-5 / v0.8.40+: 小有随手记 (Xiaoyou Note)
+// 猎头顾问快速记录工具,支持关联候选人/项目,6 个分类(candidate/project/market/interview/followup/general)
+// 用法场景:
+//   - 聊候选人时记下"这个候选人之前在 XX 公司待过"
+//   - 搜索阶段记下"这个 channel 来源质量不错"
+//   - 面试前的 brief 笔记
+//   - 跟进时记下"上次答应这周给答复,今天问下进度"
+// 鉴权:advisor/leader/boss/admin 都能创建+读,只能改/删自己创建的
+// 软删:deleteNote 不真删,加 deletedAt 字段
+// web-search 集成:创建时可开 searchWeb=true,自动用 ai-hunter web_search 搜补充信息
+// =========================================================
+model XiaoyouNote {
+  id          String  @id @default(cuid())
+  workspaceId String
+  userId      String // 创建者
+  candidateId String? // 关联候选人(可选)
+  projectId   String? // 关联项目(可选)
+
+  // 分类:candidate / project / market / interview / followup / general
+  category String
+  // 标题(≤200 字)
+  title    String
+  // 正文 markdown
+  content  String
+
+  // 标签 (JSON 数组:["BAT", "P7", "稳定性强"])
+  tags String?
+
+  // 置顶(快速访问)
+  pinned Boolean @default(false)
+
+  // 元数据(走 web-search 时存 reference 搜索结果, JSON: {webSearch: {query, results, usedAt, skipped?}})
+  metadata String?
+
+  // 软删
+  deletedAt DateTime?
+  deletedBy String?
+
+  // 关系
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id])
+  user         User       @relation("XiaoyouNoteAuthor", fields: [userId], references: [id])
+  // 最后编辑者(可能是 admin 帮改, 默认 = author)
+  lastEditor   User?      @relation("XiaoyouNoteLastEditor", fields: [lastEditorId], references: [id])
+  lastEditorId String?
+  candidate    Candidate? @relation(fields: [candidateId], references: [id])
+  project      Project?   @relation(fields: [projectId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId, userId])
+  @@index([workspaceId, category])
+  @@index([workspaceId, createdAt])
+  @@index([candidateId])
+  @@index([projectId])
+  @@index([pinned])
+  @@index([deletedAt])
+}
+
+// =========================================================
+// M2-6 / v0.8.41+ P1-4: 猎头知识库 (Knowledge Base)
+// =========================================================
+// 业务: 结构化的猎头行业知识存储 + 版本控制 + web-search 富化
+// 场景: 行业薪酬 / 候选人画像常识 / 公司画像 / 寻访渠道经验 / 行业趋势
+// 设计要点:
+//   1. KnowledgeEntry: 当前主条目 (latest 内容 + version 元数据)
+//   2. KnowledgeVersion: 每次 update 都写一条 version (Markdown 快照), 不删
+//   3. workspaceId 隔离: 跨 workspace 不能读/写
+//   4. 软删: deletedAt 字段, 列出/搜索默认过滤
+//   5. 全文搜索: sqlite 用 LIKE 兜底 (M2-6 v0.8.41 P0, FTS5 留给 v0.8.42+)
+//   6. 鉴权:
+//        - advisor/leader/boss/admin: 可创建 + 读
+//        - leader/boss/admin: 可更新
+//        - boss/admin: 可软删
+//        - finance: 都不允许 (业务数据)
+// =========================================================
+model KnowledgeEntry {
+  id          String    @id @default(cuid())
+  workspaceId String
+  // 分类: salary / persona / company / channel / trend / interview / general
+  category    String
+  title       String
+  // markdown 内容
+  content     String
+  // JSON 数组: ["java", "P7", "北京", "薪酬"]
+  tags        String?
+  // 知识来源 (URL / 经验总结 / 内部资料)
+  source      String?
+  // 知识可信度 0-100, 默认 80 (来自 AI 总结, 经验贴可能更高)
+  confidence  Int       @default(80)
+  // 当前版本号 (每次 update +1, 初始 1)
+  version     Int       @default(1)
+  createdById String
+  // 元数据: web-search 富化时存 {enrichmentStatus, query, sources, usedAt}
+  metadata    String?
+  // 软删
+  deletedAt   DateTime?
+  deletedById String?
+
+  // 关系
+  workspace Workspace          @relation(fields: [workspaceId], references: [id])
+  createdBy User               @relation("KnowledgeEntryAuthor", fields: [createdById], references: [id])
+  versions  KnowledgeVersion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId, category])
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, deletedAt])
+  @@index([createdById])
+}
+
+model KnowledgeVersion {
+  id          String   @id @default(cuid())
+  entryId     String
+  // 版本号 (1, 2, 3...)
+  version     Int
+  // 该版本 content 快照 (markdown)
+  content     String
+  // 该版本 title 快照 (允许 update 时改 title)
+  title       String
+  // 变更人
+  changedById String
+  // 变更备注 (例: "更新 2026 Q2 薪酬数据" / "新增 X 公司组织架构")
+  changeNote  String?
+  createdAt   DateTime @default(now())
+
+  // 关系
+  entry     KnowledgeEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  changedBy User           @relation("KnowledgeVersionAuthor", fields: [changedById], references: [id])
+
+  @@unique([entryId, version])
+  @@index([entryId, version])
+  @@index([changedById])
+}
+
+// =========================================================
+// M2-2 / v0.8.42: 用户偏好 (UserPreference)
+// thinking mode 档位 (strategic / adaptive / disabled) + 未来扩展其他偏好
+// 1 用户 1 行 (@unique userId), 用 upsert 写入 (首次自动建)
+// =========================================================
+model UserPreference {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  // M2-2: thinking mode 档位 — "strategic" | "adaptive" | "disabled"
+  // strategic: 长 thinking, 复杂决策 (简历匹配, offer 决策)
+  // adaptive : 中 thinking, 中等任务 (沟通模板, JD 解析) [DEFAULT]
+  // disabled : 无 thinking, 简单任务 (查日历, 发通知)
+  thinkingMode String   @default("adaptive")
+  // 未来扩展字段占位 (例如: language / theme / defaultModel 等)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  // 关系
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([thinkingMode])
+}
+
+// =========================================================
+// M2-3 / v0.8.43+: 多轮上下文会话 (Xiaoyou Session)
+// 业务: xiaoyouStream 接受 sessionId 后, 跨 turn 持久化多轮对话
+//   - turns: 压缩后的 ChatTurn[] (JSON 字符串, SQLite 4.16.2 不支持 Json 类型)
+//   - tokenCount: 估算 token 数 (length/4 简化算法)
+//   - archived: 软删标志
+//   - summary: summarize 压缩策略生成的早期对话摘要
+//   - candidateId / projectId: 可选关联 (M2-3 增强检索用)
+// 复用:
+//   - src/lib/xiaoyou/context-manager.ts: ContextManager (turns/token/压缩/pinned events)
+//   - src/lib/xiaoyou/session.ts: createSession/listSessions/archiveSession 业务层
+// 鉴权:
+//   - create/list/archive: advisor/leader/boss/admin (走 tool-wrapper TOOL_ROLE_MATRIX)
+//   - finance: 0 权限 (跟 add_communication 一致)
+// 触发: turn 数 > 20 OR token > maxTokens * 0.7 → 自动 compress
+// 默认压缩策略: extract_events (快, 不调 LLM)
+// 索引: workspaceId+userId+updatedAt (列表), workspaceId+archived+updatedAt (按归档状态过滤),
+//       userId+archived (跨 workspace 查自己), candidateId (按候选人筛)
+// =========================================================
+model XiaoyouSession {
+  id          String  @id @default(cuid())
+  workspaceId String
+  userId      String
+  title       String?
+  summary     String?
+  // 压缩后的 ChatTurn[] (JSON 字符串)
+  turns       String  @default("[]")
+  tokenCount  Int     @default(0)
+  archived    Boolean @default(false)
+  // 可选关联: 业务场景可能跟某个候选人/项目绑定
+  candidateId String?
+  projectId   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  // 关系
+  workspace Workspace             @relation(fields: [workspaceId], references: [id])
+  user      User                  @relation("XiaoyouSessionOwner", fields: [userId], references: [id], onDelete: Cascade)
+  // 关键事件 (pinned 永远保留的子集, 独立存便于查询/审计)
+  events    XiaoyouSessionEvent[]
+
+  @@index([workspaceId, userId, updatedAt])
+  @@index([workspaceId, archived, updatedAt])
+  @@index([userId, archived])
+  @@index([candidateId])
+}
+
+// =========================================================
+// M2-3 / v0.8.43+: 会话关键事件 (XiaoyouSessionEvent)
+// 业务: 候选匹配 / offer 决策 / 沟通 / 日历事件 / 工具调用等"重要节点", 永远不被压缩
+// 跟 ChatTurn.keyEvents 数组里的事件一一对应, 但独立存便于查询/去重/跨 session 索引
+// 触发: 调用 addKeyEvent(pinned=true) 时, 同时写本表
+// 鉴权: 跟父 session 走相同 workspace 隔离
+// 软删: 跟父 session 一起 cascade (onDelete: Cascade)
+// 索引: sessionId (主查), sessionId+pinned (筛 pinned), type (按事件类型聚合统计)
+// =========================================================
+model XiaoyouSessionEvent {
+  id        String  @id @default(cuid())
+  sessionId String
+  type      String // candidate_match | offer_decision | communication | calendar_event | tool_call
+  summary   String // ≤200 字中文摘要 (给 LLM 看)
+  data      String // JSON 字符串 (结构化数据, e.g. {candidateId, score, ...})
+  pinned    Boolean @default(false) // true = 永不被压缩, 永远进 context
+
+  createdAt DateTime @default(now())
+
+  // 关系
+  session XiaoyouSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([sessionId, pinned])
+  @@index([type])
+}
+
+// =========================================================
+// v0.8.42 M3 阶段二 P2 #12: 推荐模板分类
+// 邮件模板 (给候选人发),按场景 + 行业 tag 分类
+// 决策 (维护者 2026-08-03 拍板, M3 阶段二):
+//   1) 新建独立表 EmailTemplate (不复用 Communication, Communication 是按 candidate 关联)
+//   2) 字段: name / subject / body / category / industry / tags / usageCount
+//   3) category 枚举: first_contact / interview_invite / offer / onboarding / reject / thanks / followup
+//   4) industry 枚举 (可选): internet / finance / consumer / manufacturing / medical / other
+//      null = 通用模板
+//   5) workspaceId 隔离: 各 ws 独立模板库, 但 v0.8.43+ 考虑共享池
+//   6) usageCount 统计: 用 LLM 推荐时 +1, 用来排序
+// =========================================================
+model EmailTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+
+  // 模板内容
+  name    String // 模板名 ("P7 架构师 - 初次接触", "Offer 通知 - 互联网")
+  subject String // 邮件主题
+  body    String // 邮件正文 (支持 {{candidateName}} {{company}} 等占位符)
+
+  // 分类
+  category String // first_contact / interview_invite / offer / onboarding / reject / thanks / followup
+  industry String? // internet / finance / consumer / manufacturing / medical / other, null = 通用
+  tags     String? // JSON 数组 ["P7", "架构师", "BAT"]
+
+  // 统计
+  usageCount Int @default(0) // LLM 推荐 + 手动使用都 +1
+
+  // 元数据
+  createdById String? // 创建人
+  isActive    Boolean  @default(true) // 软启用
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  // 关系
+  createdBy User? @relation("EmailTemplateCreator", fields: [createdById], references: [id])
+
+  @@index([workspaceId])
+  @@index([workspaceId, category])
+  @@index([workspaceId, industry])
+  @@index([usageCount])
+}
+
+// =========================================================
+// M5 P1: SessionEvent 独立表 (2026-08-31 维护者拍板, 4 点全按推荐)
+// 背景: Day 1 Upgrade 的 ctx.sessions 是内存 ring buffer (重启即丢),
+//       临时方案走 Communication 表被 candidateId 必填外键卡死 (D-87),
+//       所以建独立 append-only 表, 与 AuditLog 同款软关联风格 (不建外键)
+// 参考: docs/M5-DAY1-UPGRADE.md (ctx.sessions Phase 2)
+// 决策:
+//   1) 表名 SessionEvent — 与 ctx.sessions / SessionEvent 接口概念链一致,
+//      区别于 XiaoyouSessionEvent (小有会话事件)
+//   2) payload String 存 JSON (项目惯例, 不用 Prisma Json), 超 64KB 截断:
+//      替换为 {truncated:true, originalSize, preview} + payloadTruncated 标记,
+//      不硬切字符串 (避免切坏 JSON)
+//   3) 首版不自动清理 — 当前量级 <1MB/天, 预留 deleteBefore(createdAt) 口子,
+//      [createdAt] 索引建表时带上, 以后 TTL 直接可用
+//   4) traceId/jobId/agentName 全部软关联 (AuditLog 风格), 不建外键,
+//      彻底绕开 D-87 "必须挂候选" 的坑
+// 写入策略: append = console.log + db.create (失败不抛) + 内存 buffer 照旧;
+//           query/count = db 优先, 异常 fallback 内存 buffer (过渡期安全)
+model SessionEvent {
+  id               String   @id @default(cuid())
+  traceId          String // 一次 agent 执行的唯一标识 (查询主路径)
+  type             String // agent_started | tool_called | llm_called | ptc_code_executed | agent_completed | agent_failed
+  agentName        String? // source / source-ptc / greet / followup / im-trigger
+  jobId            String? // 软关联 Candidate/Project, 不建外键
+  payload          String // JSON 序列化, 超 64KB 截断
+  payloadTruncated Boolean  @default(false)
+  durationMs       Int?
+  status           String? // ok | error | timeout
+  errorMsg         String? // 截断到 500 字
+  createdAt        DateTime @default(now())
+
+  @@index([traceId])
+  @@index([agentName, createdAt])
+  @@index([createdAt])
+}
+
+// =========================================================
+// M5 P4 · R1 Mapping 模块 (PCB 挖角地图, 2026-09-02 维护者拍板)
+// =========================================================
+// 项目 → 目标公司 → 目标人选, 状态机 5 态: untouched/contacted/interested/recommended/rejected
+// promote 把 target 转成正式 candidate, 复用 check-duplicate 查重
+model MappingCompany {
+  id        String          @id @default(cuid())
+  projectId String
+  name      String
+  priority  Int             @default(2) // 1高 2中 3低
+  note      String?
+  targets   MappingTarget[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @default(now()) @updatedAt
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model MappingTarget {
+  id          String         @id @default(cuid())
+  companyId   String
+  company     MappingCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  currentRole String? // 现职
+  contact     String? // 脱敏存储 (电话/微信)
+  source      String? // maimai / referral / pool / manual
+  status      String         @default("untouched")
+  // untouched 未触达 → contacted 已沟通 → interested 有意向
+  //   → recommended 已推荐 (转正式候选人) / rejected 已淘汰
+  candidateId String? // promote 成功后回填, 建立血缘
+  candidate   Candidate?     @relation(fields: [candidateId], references: [id])
+  note        String?
+  // M5 P4 R1 阶段三-4 (2026-09-03): 标签 (JSON 数组字符串, 例: '["HDI 一厂","重点"]')
+  tags        String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @default(now()) @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([candidateId])
+}
+
+// =========================================================
+// M5 P4 R2 推荐反馈闭环 (2026-09-03 维护者继续)
+// 推荐报告发出后, 结构化回收客户反馈; 拒绝原因沉淀反哺推荐画像
+// =========================================================
+model Recommendation {
+  id           String                   @id @default(cuid())
+  workspaceId  String
+  projectId    String
+  project      Project                  @relation(fields: [projectId], references: [id])
+  candidateId  String
+  candidate    Candidate                @relation(fields: [candidateId], references: [id])
+  reportUrl    String? // 推荐报告链接
+  sentAt       DateTime                 @default(now())
+  status       String                   @default("sent")
+  // sent 已发送 → read 客户已读 → interview 约面 / rejected 已拒绝
+  sentById     String
+  feedbacks    RecommendationFeedback[]
+  // 2026-12-15: 推荐报告审核 (通过才计入推荐报告绩效)
+  // pending 待审核 / approved 已通过 / rejected 已驳回; 历史记录默认 approved
+  reviewStatus String                   @default("approved")
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @default(now()) @updatedAt
+
+  @@index([projectId])
+  @@index([candidateId])
+  @@index([status, sentAt])
+  @@index([workspaceId, sentAt])
+  @@index([reviewStatus])
+}
+
+model RecommendationFeedback {
+  id               String         @id @default(cuid())
+  recommendationId String
+  recommendation   Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  result           String // read / interview / rejected
+  rejectReason     String? // salary / experience / stability / culture / other
+  rejectNote       String?
+  createdById      String? // 谁给的反馈 (客户/顾问代填)
+  createdAt        DateTime       @default(now())
+
+  @@index([recommendationId])
+  @@index([result])
+  @@index([rejectReason])
+}
+
+// ============ 面试分项评分 (软技能四条 measured 数据源) ============
+//
+// 为什么单独建表, 而不是复用 Assessment:
+//   - Assessment 的 traitScore 是"岗位匹配"整体分, 语义是"这人适不适合这个岗";
+//     软技能四项是"这人自身的能力刻度", 两者混在一张表会导致统计口径纠缠
+//     (例如重算匹配分时会顺手写坏画像供数)。
+//   - 画像需要的是"每项都有独立证据", 而不是一个整体分再反推。
+//
+// 为什么用 0-100 整数 (而不是 1-5 星 / 0-1 小数):
+//   - 跟人才画像里其他子指标同一量纲, 画像落库时不引入换算, 也就不会引入
+//     二次舍入误差 (0-1 小数 * 100 再 round 会在边界上抖动, 进而让画像分级漂移)。
+//   - 面试官按百分制打分是这行的惯例, 录入表单直接可用, 不需要解释换算规则。
+//
+// 为什么四项都可空:
+//   - 一轮面试不一定评全四项 (技术面常只评协作/抗压, HR 面才评文化契合),
+//     强制必填会逼着面试官乱填, 反而污染证据可信度。
+//   - "有没有评" 本身就是信息: 只有非空项才允许被画像当作 measured 证据。
+model InterviewScore {
+  id            String    @id @default(cuid())
+  candidateId   String
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // 可选: 针对某个岗位的面试。不建外键是有意的——岗位/项目可能被归档清理,
+  // 面试评分作为"候选人历史证据"应当保留, 不能因为项目没了就级联消失。
+  projectId     String?
+  round         Int       @default(1) // 第几轮面试 (1=初试 2=复试 ...)
+  interviewer   String? // 面试官 (姓名/工号, 留空表示匿名记录)
+  interviewedAt DateTime  @default(now())
+
+  collaboration Int? // 协作能力 0-100
+  resilience    Int? // 抗压能力 0-100
+  innovation    Int? // 创新潜力 0-100
+  cultureFit    Int? // 文化契合 0-100
+
+  // 评分依据: 面试官必须写点东西, 否则 0-100 的数字没有可追溯性,
+  // 画像上写"measured 0.95"却拿不出理由等于假精确。必填校验由 API 层负责
+  // (schema 允许空是为了兼容历史导入/系统回填)。
+  note      String?
+  // 2026-12-17: 来源 manual=面试官手填(默认) / ai=AI 面试评估结果, 顾问确认后写入。
+  //   画像侧一视同仁采信(写入本身就是顾问确认动作), UI 上标出来源便于追溯。
+  source    String   @default("manual")
+  createdAt DateTime @default(now())
+
+  @@index([candidateId])
+}
+
+// ============ 面试纪要评估 (2026-12-17) ============
+//
+// 为什么单独建表, 不塞进 Interview.dimensions:
+//   - 面试纪要可能来自电话/微信/面谈记录, 未必对应某个已排期的 Interview 行;
+//   - 评估结果是"硬性条件逐条判定 + 维度评分 + 证据原话 + 红线 + 下轮必问"的结构化 JSON,
+//     塞进 dimensions 会和"人工打的维度分"混在一起, 也会被现有 UI 当评分表渲染坏。
+// 与 InterviewScore 的关系: 评估里的四项软技能分只是模型意见; 顾问点「确认写入」
+//   才落 InterviewScore (source="ai"), 之后才进人才画像 (measured 0.95)。
+model InterviewEvaluation {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  projectId          String?
+  projectCandidateId String?
+  interviewId        String?
+  round              Int     @default(1)
+
+  notes          String // 面试纪要原文 (评估的唯一事实来源)
+  result         String // JSON: normalizeInterviewEvaluation 归一化后的结构
+  overallScore   Int?
+  recommendation String? // strong-yes | yes | maybe | no | strong-no
+  model          String?
+
+  appliedScoreId String? // 确认写入后的 InterviewScore.id; 空 = 未写入画像
+  appliedAt      DateTime?
+  createdById    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([candidateId, createdAt])
+  @@index([projectId])
+  @@index([interviewId])
+}
+
+// =========================================================
+// 扩展专用访问令牌 (2026-12-10)
+// =========================================================
+//
+// 用来做什么: 浏览器扩展 (ego(lite) 上的 AI Hunter Connector) 需要调
+//   /api/extension/ingest 与 /api/extension/check-duplicate 把简历录进系统。
+//   但这两个端点原本只认**人的** session cookie ⇒ 扩展要么共用顾问会话凭据
+//   (等于把人的会话密钥放进扩展), 要么没有身份。
+//
+// 为什么单独建表而不是复用 LLMKey / CRON_SECRET:
+//   - LLMKey 是**模型调用凭据**, 语义完全不同, 混用会把"能调 LLM"和"能录简历"绑在一起
+//   - CRON_SECRET 权限太大 (能打 cron 端点), 不符合最小权限
+//   - 所以给扩展一个**只有查重 + 录入**权限的窄身份
+//
+// 关键设计:
+//   1. **库里只存 hash** (sha256), 不存明文 ⇒ 库被读也拿不到可用 token
+//   2. **可过期** (expiresAt) + **可撤销** (revokedAt)
+//   3. **scopes 白名单** —— 令牌只能做这几件事, 拿不到 admin/cron 能力
+//   4. **lastUsedAt** —— 长期没人用的令牌可以被巡检发现并建议清理
+model ExtensionToken {
+  id          String    @id @default(cuid())
+  name        String // 给哪个扩展/人起名 (例: "ego(lite) AI Hunter Connector")
+  tokenHash   String    @unique // sha256(token) —— 库里不存明文
+  scopes      String    @default("dup:check,candidate:create") // 逗号分隔
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+
+  @@index([expiresAt])
+  @@index([revokedAt])
+}
+
+// =========================================================
+// 候选人偏好 (2026-12-10)
+// =========================================================
+//
+// 是什么: 把「这个人要什么」从顾问脑子里挪到库里, 变成可查询、可解释的数据。
+//
+// 为什么现在做:
+//   TTC 官网口径里, 小麦的能力是"根据客户反馈调整策略" —— 落到我们身上,
+//   原料其实早就在库里了 (RecommendationFeedback.rejectReason 已有 stability
+//   等维度), 只是**没有任何代码据此改变下一次行为**。本表是那一步的另一半:
+//   把候选人侧的偏好也结构化, 两边凑齐才能做「匹配 + 回应」。
+//
+// 关键设计:
+//   1. **维度白名单**: dimension 只能是岗位相关维度 (workStyle /
+//      expectReporting / incentive / motivation / growthPreference /
+//      stabilityPriority)。年龄、性别、婚育、籍贯、院校出身一律禁止 ——
+//      它们既是合规红线, 也是"文化契合"的常见代理变量, 一旦入库就会被
+//      用来做隐性歧视。校验在 src/lib/preference-schema.ts (纯函数, 有性质测试)。
+//   2. **一个维度一条**: @@unique([candidateId, dimension]) ⇒ 重复提取时
+//      是 upsert 而不是堆行, 不会出现"同一个维度有五条互相矛盾的值"。
+//   3. **带来源与置信度**: sourceCommunicationId 指回具体哪次沟通得出的,
+//      evidence 存证据摘录 (不存整段原文, 避免敏感内容大面积复制)。
+//      置信度低于门槛的建议**不落库** (门槛见 preference-schema.ts)。
+//   4. **不做黑盒**: 本表只是数据, 不参与任何自动淘汰/打分决策。
+model CandidatePreference {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  // 白名单维度 (值见 src/lib/preference-schema.ts 的 PREFERENCE_DIMENSIONS)
+  dimension  String
+  value      String // 人话描述 (例: "偏好扁平汇报, 不喜欢多层审批")
+  confidence Float // 0~1
+
+  // 来源: 可空 (来自简历/JD 的推算), 有值则指回具体沟通记录
+  sourceCommunicationId String?
+  // 证据摘录 (短句, 供顾问核对; 不存整段原文)
+  evidence              String?
+  // 该条是 AI 建议还是顾问手填 —— 决定 UI 上要不要显示"待确认"
+  source                String  @default("ai") // ai / manual
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([candidateId, dimension])
+  @@index([candidateId])
+  @@index([dimension])
+}
+
+// =========================================================
+// 报告模板 (ReportTemplate, 2026-12-15)
+// 用途: 上传 .docx 报告模板, 保存原始包 (docxBase64) + 抽取文本 +
+//       结构化解析结果 (fields / contentSections / placeholders),
+//       供报告在线编辑与导出时做占位符替换。
+// status: active | archived (DELETE 走软归档, 不物理删)
+// =========================================================
+model ReportTemplate {
+  id              String   @id @default(cuid())
+  workspaceId     String
+  name            String
+  description     String?
+  docxBase64      String // 原始 .docx 文件 base64 (完整包, 用于导出时占位符替换)
+  docxText        String? // 从 .docx 抽取的纯文本 (供预览/解析)
+  filenamePattern String?
+  parsedFields    String? // JSON: [{key,label,order}]
+  contentSections String? // JSON: [{heading,bodyTemplate}]
+  placeholders    String? // JSON: ["candidate_name", ...]
+  ownerId         String?
+  status          String   @default("active") // active | archived
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId])
+  @@index([status])
+  @@index([ownerId]) // 2026-12-28: 生产库已有 ReportTemplate_ownerId_idx, 补回避免 db push 删索引
+}
+
+// =========================================================
+// 2026-12-28 品聘借鉴: 人才收藏夹 / 最近浏览 / 客户联系记录 / 手动提醒 / 任务关注
+// 说明: 新增表全部为增量表, 只用标量外键 id (不声明 relation), 避免触碰老模型;
+//       字段类型沿用 SQLite + Prisma 4 约定 (enum 用 String)。
+// =========================================================
+
+// 人才收藏夹 (品聘「人才收藏夹」: 自定义文件夹 + 可共享)
+model CandidateFavoriteFolder {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  ownerId     String
+  parentId    String? // 子收藏夹 (可空 = 一级)
+  shareScope  String   @default("private") // private (仅自己) / team (团队) / all (所有人)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([workspaceId, ownerId])
+  @@index([parentId])
+}
+
+// 收藏夹内的候选人
+model CandidateFavoriteItem {
+  id          String   @id @default(cuid())
+  workspaceId String
+  folderId    String
+  candidateId String
+  addedById   String
+  createdAt   DateTime @default(now())
+
+  @@unique([folderId, candidateId])
+  @@index([candidateId])
+  @@index([folderId])
+}
+
+// 人才最近浏览 (品聘「我的最近浏览」)
+model CandidateView {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  candidateId String
+  viewedAt    DateTime @default(now())
+
+  @@unique([userId, candidateId])
+  @@index([userId, viewedAt])
+}
+
+// 客户最近浏览 (品聘「我的最近浏览」)
+model ClientView {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  clientId    String
+  viewedAt    DateTime @default(now())
+
+  @@unique([userId, clientId])
+  @@index([userId, viewedAt])
+}
+
+// 客户联系记录 (品聘「最新纪要 / 多久未联系」口径: 按 clientId 的最近 contactedAt)
+model ClientContactLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  clientId    String
+  contactId   String? // 可选: 关联 ClientContact
+  type        String   @default("note") // call / visit / wechat / email / note
+  content     String
+  contactedAt DateTime @default(now())
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([clientId, contactedAt])
+  @@index([workspaceId, contactedAt])
+}
+
+// 手动提醒 (品聘「提醒中心」支持手动设置提醒: 任务类别 + 对象 + 时间 + 参与者 + 完成状态)
+model Reminder {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  title         String
+  category      String    @default("other") // 类别见 src/lib/reminder-categories.ts
+  note          String?
+  remindAt      DateTime
+  targetType    String? // candidate / client / project
+  targetId      String?
+  targetName    String?
+  ownerId       String // 创建者
+  assigneeId    String? // 提醒对象 (不填 = 自己)
+  completedAt   DateTime?
+  completedById String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  @@index([workspaceId, remindAt])
+  @@index([ownerId])
+  @@index([assigneeId])
+}
+
+// 任务关注 (品聘便签「关注的便签」)
+model TaskWatch {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([taskId, userId])
+  @@index([userId])
+}
+
+// =========================================================
+// 2026-12-28: 以下 6 张表在生产库中一直存在, 但从未写进 schema (drift), 导致 prisma db push 把它们当"多余表"DROP:
+//   - MCPSession / MCPTransport / CronJob / CronExecution 由 scripts/init-db.mjs 直接建表
+//   - InvoicePayment / InvoiceRefund 由财务脚本直接建表
+// 现补进 schema 并写成 Prisma 规范形态 (id NOT NULL 主键 / 命名唯一索引), 由 db push 一次性对齐生产库;
+// 6 张表生产行数均为 0, 且 src/ 下无引用, 对齐不动业务数据。
+// =========================================================
+
+model MCPSession {
+  id            String   @id @default(cuid())
+  sessionId     String   @unique
+  userId        String
+  clientName    String?
+  clientVersion String?
+  lastActiveAt  DateTime @default(now())
+  createdAt     DateTime @default(now())
+  metadata      String?
+
+  @@index([lastActiveAt])
+  @@index([userId])
+  @@index([sessionId])
+}
+
+model MCPTransport {
+  id            String   @id @default(cuid())
+  sessionId     String   @unique
+  transportType String   @default("sse")
+  status        String   @default("active")
+  createdAt     DateTime @default(now())
+  closedAt      DateTime?
+
+  @@index([status])
+  @@index([sessionId])
+}
+
+model CronJob {
+  id            String   @id @default(cuid())
+  key           String
+  name          String
+  description   String?
+  schedule      String
+  prompt        String
+  enabled       Int      @default(1)
+  userId        String
+  lastRunAt     DateTime?
+  lastRunStatus String?
+  nextRunAt     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  executions CronExecution[]
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@index([enabled])
+  @@index([nextRunAt])
+}
+
+model CronExecution {
+  id          String   @id @default(cuid())
+  jobId       String
+  job         CronJob  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  status      String   @default("running")
+  output      String?
+  errorMsg    String?
+  tokensUsed  Int?
+  durationMs  Int?
+
+  @@index([jobId])
+  @@index([status])
+  @@index([startedAt])
+}
+
+// 发票收款流水
+model InvoicePayment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Float
+  paidAt      DateTime @default(now())
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+// 发票退款流水
+model InvoiceRefund {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Float
+  refundedAt  DateTime @default(now())
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([invoiceId])
+}
+

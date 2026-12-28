@@ -1,0 +1,55 @@
+# AI Hunter 部署编排
+# 启动: docker compose up -d
+# 停止: docker compose down
+# 日志: docker compose logs -f app
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ai-hunter:latest
+    container_name: ai-hunter-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"   # 只监听本地,由 host nginx 反代
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # 关键凭据从 .env.production 读 (Docker 自动加载同级 .env 文件)
+      - MINIMAX_API_KEY=${MINIMAX_API_KEY}
+      - MINIMAX_BASE_URL=${MINIMAX_BASE_URL:-https://api.minimax.chat/v1}
+      - MINIMAX_MODEL=${MINIMAX_MODEL:-abab6.5s-chat}
+      - FEISHU_AI_HUNTER_APP_ID=${FEISHU_AI_HUNTER_APP_ID}
+      - FEISHU_AI_HUNTER_APP_SECRET=${FEISHU_AI_HUNTER_APP_SECRET}
+      - FEISHU_AI_HUNTER_USER_OPEN_ID=${FEISHU_AI_HUNTER_USER_OPEN_ID}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+    env_file:
+      - .env.production
+    volumes:
+      # 持久化上传的简历 / 报告
+      - ai-hunter-uploads:/app/uploads
+      # Prisma SQLite(如果用 SQLite 的话)
+      - ai-hunter-data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 256M
+
+volumes:
+  ai-hunter-uploads:
+  ai-hunter-data:

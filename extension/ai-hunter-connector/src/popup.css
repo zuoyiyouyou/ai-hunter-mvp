@@ -1,0 +1,100 @@
+/* AI Hunter Connector · popup 样式
+   浅底 + 墨黑正文 + 单一强调色 (与 AI Hunter 主站一致) */
+
+:root {
+  --bg: #ffffff;
+  --bg-2: #f6f7f9;
+  --ink: #16181d;
+  --ink-2: #5a6070;
+  --ink-3: #8b91a0;
+  --line: #e5e8ee;
+  --accent: #2563eb;
+  --ok: #17803d;
+  --warn: #b45309;
+  --danger: #c0392b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 400px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.hd {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.logo { font-weight: 700; letter-spacing: .08em; font-size: 12px; }
+.sub { color: var(--ink-3); font-size: 12px; }
+
+.card { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.card-h {
+  display: flex; align-items: center; justify-content: space-between;
+  font-weight: 600; margin-bottom: 8px;
+}
+
+.tag {
+  font-size: 11px; color: var(--ink-2);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 1px 8px; background: var(--bg-2);
+}
+.tag.ok { color: var(--ok); border-color: #bfe3cb; background: #f1faf4; }
+.tag.warn { color: var(--warn); border-color: #f2ddb8; background: #fdf8ef; }
+.tag.err { color: var(--danger); border-color: #f0c9c4; background: #fdf3f2; }
+
+.fld { display: block; margin-bottom: 8px; }
+.fld > span { display: block; color: var(--ink-2); font-size: 12px; margin-bottom: 3px; }
+input {
+  width: 100%; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; color: var(--ink); background: var(--bg);
+}
+input:focus { outline: none; border-color: var(--accent); }
+
+.btn {
+  padding: 7px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg-2); color: var(--ink);
+  font: inherit;
+}
+.btn:hover { background: #eef0f4; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: #1d4fd8; }
+.btn.danger { color: var(--danger); border-color: #f0c9c4; background: #fdf3f2; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; align-items: flex-start; }
+/* 标签不许折行 (之前 "权 限" 被拆成两行), 值按词边界折 (之前 "candi date:create" 被硬断) */
+.kv > span { color: var(--ink-2); white-space: nowrap; flex: 0 0 auto; }
+.kv > b { font-weight: 600; text-align: right; word-break: normal; overflow-wrap: break-word; }
+
+/* 权限清单: 一项一个 chip, 整项折行, 不会把 candidate:create 拆成两半 */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.chip {
+  font-size: 11px; font-weight: 500; line-height: 1.5;
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 0 7px; background: var(--bg-2); color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.hint { color: var(--ink-3); font-size: 11px; margin: 6px 0 0; }
+.err { color: var(--danger); font-size: 12px; margin: 8px 0 0; }
+.hide { display: none; }
+
+.res-box {
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px; background: var(--bg-2); margin-bottom: 8px;
+}
+.res-box h4 { margin: 0 0 6px; font-size: 13px; }
+.res-box .line { color: var(--ink-2); font-size: 12px; }
+.res-box a { color: var(--accent); }
+
+.ft { padding: 10px 14px 14px; }
+.ft a { color: var(--ink-3); font-size: 11px; text-decoration: none; }
+.ft a:hover { color: var(--accent); }

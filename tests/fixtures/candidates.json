@@ -1,0 +1,72 @@
+[
+  {
+    "_key": "alpha_wang",
+    "name": "王晓明",
+    "phone": "13900000007",
+    "email": "wang.xiaoming@example.com",
+    "currentCompany": "字节跳动",
+    "currentPosition": "高级后端工程师",
+    "currentLevel": "P6",
+    "location": "北京",
+    "totalWorkYears": 7.5,
+    "expectedSalary": 65,
+    "workExperiences": [
+      { "company": "字节跳动", "title": "高级后端工程师", "start": "2022-04", "end": "present", "description": "抖音电商订单系统" },
+      { "company": "美团", "title": "后端工程师", "start": "2019-07", "end": "2022-03", "description": "外卖配送调度" },
+      { "company": "小米", "title": "初级工程师", "start": "2017-07", "end": "2019-06", "description": "MIUI 后端" }
+    ],
+    "_scenario": "精确匹配:同 phone=13900000007;公司匹配:同 name+company"
+  },
+  {
+    "_key": "beta_li",
+    "name": "李婷",
+    "phone": "13900000010",
+    "email": "li.ting@example.com",
+    "currentCompany": "阿里巴巴",
+    "currentPosition": "前端架构师",
+    "currentLevel": "P7",
+    "location": "杭州",
+    "totalWorkYears": 9,
+    "expectedSalary": 85,
+    "workExperiences": [
+      { "company": "阿里巴巴", "title": "前端架构师", "start": "2020-08", "end": "present", "description": "淘宝营销活动低代码" },
+      { "company": "网易", "title": "高级前端", "start": "2017-03", "end": "2020-07", "description": "严选电商前端" },
+      { "company": "蘑菇街", "title": "前端工程师", "start": "2015-06", "end": "2017-02", "description": "移动端 H5" }
+    ],
+    "_scenario": "公司匹配对照组:同 name+company 但 phone 不同"
+  },
+  {
+    "_key": "gamma_wang",
+    "name": "王晓明",
+    "phone": "13900000011",
+    "email": "wxm.work99@example.com",
+    "currentCompany": "小米",
+    "currentPosition": "后端工程师",
+    "currentLevel": "P5",
+    "location": "北京",
+    "totalWorkYears": 4,
+    "expectedSalary": 40,
+    "workExperiences": [
+      { "company": "小米", "title": "后端工程师", "start": "2021-09", "end": "present", "description": "小米商城后端" },
+      { "company": "京东", "title": "初级工程师", "start": "2019-07", "end": "2021-08", "description": "京东物流" }
+    ],
+    "_scenario": "履历段相似对照组:不同人,履历有部分相似但完全不同"
+  },
+  {
+    "_key": "delta_zhang",
+    "name": "张明阳",
+    "phone": "13900000012",
+    "email": "zhang.mingyang@example.com",
+    "currentCompany": "美团",
+    "currentPosition": "产品经理",
+    "currentLevel": "P6",
+    "location": "北京",
+    "totalWorkYears": 6,
+    "expectedSalary": 70,
+    "workExperiences": [
+      { "company": "美团", "title": "产品经理", "start": "2021-03", "end": "present", "description": "美团到店产品" },
+      { "company": "滴滴", "title": "高级产品", "start": "2018-06", "end": "2021-02", "description": "出行产品" }
+    ],
+    "_scenario": "履历段 LLM 模糊匹配测试:同一人,履历描述写法略变(模糊 90% 相似)"
+  }
+]

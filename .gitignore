@@ -1,0 +1,117 @@
+# ============================================
+# AI Hunter · .gitignore
+# 2026-07-31 第一次入 Git 仓
+# ============================================
+
+# --- 依赖 / 构建产物(必不入) ---
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+/.next/
+/out/
+/build
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# --- 本地数据库(必不入) ---
+dev.db
+dev.db-shm
+dev.db-wal
+*.db
+*.db-journal
+/data/
+
+# --- 用户上传文件(必不入) ---
+/.uploads/
+
+# --- 部署产物(必不入,这些是 lh 端 tar 用的) ---
+*.tar.gz
+*manifest.json
+#   ⚠️ 但浏览器扩展的 manifest.json **必须入库** —— 它就是扩展本体, 丢了就装不了。
+#     全局规则会把 extension/ai-hunter-connector/manifest.json 一起挡掉, 这里放行。
+!extension/**/manifest.json
+
+# --- 临时目录 / 一次性产物(2026-12-10 整理工作区时发现) ---
+/.next.bak-*/
+/.tmpdbg/
+/--full-page
+/lm-overview.png
+*.bak-*
+*.bak_*
+
+# --- 脚本目录(2026-12-10 放开) ---
+#   原来整目录忽略 (注释写着"148 个临时脚本"), 但里面现在混着**真正在用的运维脚本**:
+#   巡检(db-datetime-integrity / healthz-monitor)、备份(db-auto-backup)、
+#   部署验证(lh-deploy-and-verify)、AI 寻源(boss-source / liepin-source)、审计类……
+#   这些不进版本库 = 出事没法回溯, 所以只归档真正废弃的那两个子目录。
+/extension/ai-hunter-connector/dist-prod/
+/extension/ai-hunter-connector/dist-test/
+/extension/ai-hunter-connector/dist-*.zip
+
+/scripts/_archive/
+/scripts/baselines/
+
+# --- ai-hunter 私人笔记(必不入, 含各种备份变体) ---
+.ai-hunter-scratchpad.md
+.ai-hunter-scratchpad.md.*
+
+# --- 原型 / dist 构建产物 ---
+/prototype/dist/
+# 2026-12-16: macOS 本地安装包产物 (体积大, 不进版本库)
+/dist-local/
+
+# --- 系统文件 ---
+.DS_Store
+**/.DS_Store
+*.pem
+
+# --- Debug 日志 ---
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- 环境变量(必不入) ---
+# 2026-11-26 加固: 原来只逐个列了 .env / .env.local / .env.*.local,
+#   漏掉了 .env.local.bak-* 这类备份名 —— 实测有一个含 CRON_SECRET 明文的
+#   .env.local.bak-dburl-1795637638 处于 "未跟踪但可被 git add . 扫进仓库" 的状态。
+#   现在用 .env.* 一把兜住所有变体, 只放行示例文件。
+.env
+.env.*
+!.env.production.example
+# 2026-12-13: .env.example 必须能进仓库 —— 它是开源版**唯一**该有的示例配置
+#   (原先被上面 .env.* 一把排除, clone 出来根本没有这个文件, 外部用户无从知道要配哪些变量)
+!.env.example
+backups/
+.vercel
+
+# --- 编辑器 / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.cursor/
+
+# --- 备份文件 ---
+*.bak
+*.backup
+*.old
+*.old.*
+.bak/
+.backups/
+
+# --- misc ---
+.DS_Store
+Thumbs.db
+*.bak.M2*
+dev.db.bak.*
+
+# LLM 结果缓存 (2026-12-10)
+.cache/
+
+# agent 工作记忆/草稿 (含内部地址与实现细节, 不随仓库分发)
+.ai-hunter-scratchpad.md
+*.scratchpad.md

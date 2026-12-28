@@ -1,0 +1,125 @@
+[
+  {
+    "_key": "alpha_wang",
+    "name": "王晓明",
+    "phone": "13900000007",
+    "email": "wang.xiaoming@example.com",
+    "currentCompany": "字节跳动",
+    "currentPosition": "高级后端工程师",
+    "currentLevel": "P6",
+    "location": "北京",
+    "totalWorkYears": 7.5,
+    "expectedSalary": 65,
+    "age": 31,
+    "workExperiences": [
+      { "company": "字节跳动", "title": "高级后端工程师", "start": "2022-04", "end": "present", "description": "抖音电商订单系统, 负责订单履约链路, 带领 5 人小组", "achievements": ["订单履约时长降低 25%", "日均处理订单 2000 万+"], "team_size_managed": 5 },
+      { "company": "美团", "title": "后端工程师", "start": "2019-07", "end": "2022-03", "description": "外卖配送调度, 智能派单系统", "achievements": ["派单效率提升 15%"], "team_size_managed": 0 },
+      { "company": "小米", "title": "初级工程师", "start": "2017-07", "end": "2019-06", "description": "MIUI 后端, 用户中心服务" }
+    ],
+    "projectExperiences": [
+      { "name": "抖音电商订单系统", "role": "技术负责人", "start": "2022-04", "end": "present", "tech_stack": ["Go", "Kafka", "MySQL", "Redis"], "description": "订单履约核心链路", "achievements": ["日均 2000 万订单稳定支撑"] }
+    ],
+    "skills": ["Go", "Java", "Kafka", "MySQL", "Redis", "分布式", "微服务", "高并发"],
+    "techStack": "{\"Go\":{\"level\":\"expert\",\"years\":4},\"Java\":{\"level\":\"proficient\",\"years\":3},\"MySQL\":{\"level\":\"expert\",\"years\":5}}",
+    "education": [{"school": "北京邮电大学", "school_tier": "211", "degree": "本科", "major": "计算机科学", "graduation_year": 2017}],
+    "careerTimeline": [
+      { "date": "2017-07", "event": "入职小米", "type": "join" },
+      { "date": "2019-07", "event": "入职美团", "type": "join" },
+      { "date": "2022-04", "event": "入职字节跳动", "type": "join" }
+    ],
+    "careerGaps": [],
+    "languages": ["英语 CET-6"],
+    "certifications": [],
+    "managementExp": "{\"total_years\":2.5,\"max_team_size\":5,\"currently_managing\":true}",
+    "industryExp": "{\"互联网\":7.5,\"电商\":3.5}",
+    "companyTierHistory": "[\"大厂\",\"大厂\",\"大厂\"]",
+    "businessFocus": "[\"toC\",\"订单履约\",\"电商\"]",
+    "softSkillsSignals": "[\"跨部门协调(订单履约项目)\",\"Code Review 主导者\"]",
+    "potentialSignals": "[\"3 年连升 2 级(小米 P5→字节 P6)\"]",
+    "redFlagSignals": "[]",
+    "rawResumeText": "王晓明 男 31岁 北京 13900000007 wang.xiaoming@example.com\n\n【教育背景】\n2013.09-2017.06 北京邮电大学 计算机科学 本科 (211)\n\n【工作经历】\n2022.04-至今 字节跳动 高级后端工程师 (P6)\n- 抖音电商订单系统核心链路技术负责人\n- 带领 5 人小组, 负责订单履约/支付/库存\n- 日均处理订单 2000 万+, 大促峰值 5000 万\n- 主导订单履约时长优化项目, 从 48h 降至 36h, 降低 25%\n- 技术栈: Go, Kafka, MySQL, Redis, gRPC\n\n2019.07-2022.03 美团 后端工程师\n- 外卖配送调度系统, 智能派单\n- 派单效率提升 15%, 骑手满意度提升\n- 熟悉高并发场景\n\n2017.07-2019.06 小米 初级工程师\n- MIUI 后端, 用户中心服务\n- Java 技术栈, 日活 5000 万\n\n【项目经验】\n抖音电商订单履约系统 (2022.04-至今) - 技术负责人\n- 订单全链路: 下单→支付→履约→售后\n- 日均 2000 万订单, 峰值 5000 万 (双11)\n- 团队规模 5 人, 跨部门协调 10+ 协作方\n\n【技能】\n- 语言: Go (expert 4年), Java (proficient 3年), Python (familiar)\n- 中间件: Kafka, MySQL, Redis, gRPC, ElasticSearch\n- 架构: 分布式, 微服务, 高并发, 消息队列\n- 工具: Git, Docker, K8s, Prometheus\n\n【其他】\n- 英语 CET-6, 阅读技术文档无障碍\n- 3 年连升 2 级 (小米 P5 → 字节 P6)",
+    "_scenario": "完整候选人 - 测试全部维度(技术深度/管理规模/创业经历)"
+  },
+  {
+    "_key": "beta_li",
+    "name": "李婷",
+    "phone": "13900000010",
+    "email": "li.ting@example.com",
+    "currentCompany": "阿里巴巴",
+    "currentPosition": "前端架构师",
+    "currentLevel": "P7",
+    "location": "杭州",
+    "totalWorkYears": 9.0,
+    "expectedSalary": 85,
+    "age": 33,
+    "workExperiences": [
+      { "company": "阿里巴巴", "title": "前端架构师", "start": "2020-08", "end": "present", "description": "淘宝营销活动低代码平台架构师, 带领 12 人前端团队", "achievements": ["低代码平台日活 5000+ 运营", "营销活动上线效率提升 60%"], "team_size_managed": 12 },
+      { "company": "网易", "title": "高级前端", "start": "2017-03", "end": "2020-07", "description": "严选电商前端负责人", "team_size_managed": 4 },
+      { "company": "蘑菇街", "title": "前端工程师", "start": "2015-06", "end": "2017-02", "description": "移动端 H5", "team_size_managed": 0 }
+    ],
+    "projectExperiences": [
+      { "name": "淘宝营销活动低代码平台", "role": "前端架构师", "start": "2020-08", "end": "present", "tech_stack": ["React", "TypeScript", "Node.js", "微前端"], "description": "支持双11/618 等大促活动" }
+    ],
+    "skills": ["React", "TypeScript", "Node.js", "微前端", "Webpack", "低代码", "前端架构", "性能优化"],
+    "techStack": "{\"React\":{\"level\":\"expert\",\"years\":7},\"TypeScript\":{\"level\":\"expert\",\"years\":5},\"Node.js\":{\"level\":\"proficient\",\"years\":6}}",
+    "education": [{"school": "浙江大学", "school_tier": "985", "degree": "硕士", "major": "计算机科学", "graduation_year": 2015}],
+    "careerTimeline": [
+      { "date": "2015-06", "event": "入职蘑菇街", "type": "join" },
+      { "date": "2017-03", "event": "入职网易", "type": "join" },
+      { "date": "2020-08", "event": "入职阿里巴巴", "type": "join" }
+    ],
+    "careerGaps": [],
+    "languages": ["英语 商务流利", "日语 N2"],
+    "certifications": ["AWS 认证开发者"],
+    "managementExp": "{\"total_years\":4,\"max_team_size\":12,\"currently_managing\":true}",
+    "industryExp": "{\"互联网\":9,\"电商\":6}",
+    "companyTierHistory": "[\"独角兽\",\"大厂\",\"大厂\"]",
+    "businessFocus": "[\"toC\",\"营销\",\"电商\",\"大促\"]",
+    "softSkillsSignals": "[\"技术布道(团队内部分享 50+ 次)\",\"跨部门协调(大促项目)\"]",
+    "potentialSignals": "[\"主导从 0 到 1 架构(低代码平台)\"]",
+    "redFlagSignals": "[]",
+    "rawResumeText": "李婷 女 33岁 杭州 13900000010 li.ting@example.com\n\n【教育背景】\n2012.09-2015.06 浙江大学 计算机科学 硕士 (985)\n2008.09-2012.06 浙江大学 软件工程 本科 (985)\n\n【工作经历】\n2020.08-至今 阿里巴巴 前端架构师 (P7)\n- 淘宝营销活动低代码平台技术负责人\n- 带领 12 人前端团队\n- 平台日活 5000+ 运营, 支撑双11/618 大促\n- 营销活动上线效率提升 60%, 运营成本降低 40%\n- 技术栈: React, TypeScript, Node.js, qiankun 微前端, Webpack\n- 主导从 0 到 1 架构设计, 2021 年获阿里集团技术进步奖\n\n2017.03-2020.07 网易 高级前端\n- 严选电商前端负责人, 4 人团队\n- 主导严选 H5 商城重构, 性能提升 50%\n\n2015.06-2017.02 蘑菇街 前端工程师\n- 移动端 H5 性能优化\n- 首屏加载从 3.2s 降至 1.5s\n\n【项目经验】\n淘宝营销活动低代码平台 (2020.08-至今) - 前端架构师\n- 支持双11/618 等年度大促活动配置\n- 组件库 200+ 组件, DSL 引擎, 可视化编辑器\n- 团队规模 12 人 (3 个 P6 + 6 个 P5 + 3 个外包)\n- 跨部门协调 20+ 协作方 (设计/产品/后端/算法)\n\n【技能】\n- 框架: React (expert 7年), TypeScript (expert 5年), Vue (proficient 3年)\n- 工程化: Webpack, Vite, Rollup, 微前端 (qiankun)\n- 后端: Node.js (proficient 6年), BFF 架构\n- 架构: 低代码, 微前端, 性能优化, 大型应用架构\n\n【其他】\n- AWS 认证开发者, 日语 N2\n- 阿里集团 2021 年度技术进步奖\n- 技术布道: 团队内部分享 50+ 次, 部门级分享 10+ 次",
+    "_scenario": "高匹配候选人 - 测试强 confidence (技术深度/管理规模都高)"
+  },
+  {
+    "_key": "delta_zhang",
+    "name": "张明阳",
+    "phone": "13900000012",
+    "email": "zhang.mingyang@example.com",
+    "currentCompany": "美团",
+    "currentPosition": "产品经理",
+    "currentLevel": "P6",
+    "location": "北京",
+    "totalWorkYears": 6.0,
+    "expectedSalary": 70,
+    "age": 30,
+    "workExperiences": [
+      { "company": "美团", "title": "产品经理", "start": "2021-03", "end": "present", "description": "美团到店产品, 负责商家成长方向", "team_size_managed": 0 },
+      { "company": "滴滴", "title": "高级产品", "start": "2018-06", "end": "2021-02", "description": "出行产品, 顺风车业务", "team_size_managed": 0 }
+    ],
+    "projectExperiences": [
+      { "name": "美团商家成长体系", "role": "产品经理", "start": "2021-03", "end": "present", "description": "负责中小商家成长路径" }
+    ],
+    "skills": ["产品规划", "数据分析", "用户研究", "Axure", "SQL"],
+    "techStack": "{}",
+    "education": [{"school": "中国人民大学", "school_tier": "985", "degree": "本科", "major": "工商管理", "graduation_year": 2018}],
+    "careerTimeline": [
+      { "date": "2018-06", "event": "入职滴滴", "type": "join" },
+      { "date": "2021-03", "event": "入职美团", "type": "join" }
+    ],
+    "careerGaps": [
+      { "start": "2018-01", "end": "2018-05", "duration_months": 5, "reason": "求职过渡期" }
+    ],
+    "languages": ["英语 CET-6"],
+    "certifications": [],
+    "managementExp": "{\"total_years\":0,\"max_team_size\":0,\"currently_managing\":false}",
+    "industryExp": "{\"互联网\":6}",
+    "companyTierHistory": "[\"独角兽\",\"大厂\"]",
+    "businessFocus": "[\"toC\",\"商家\",\"出行\"]",
+    "softSkillsSignals": "[\"需求分析(行业研究)\"]",
+    "potentialSignals": "[\"985 人大本科\"]",
+    "redFlagSignals": "[\"2018.01-2018.05 5 个月 gap (求职过渡期)\"]",
+    "rawResumeText": "张明阳 男 30岁 北京 13900000012 zhang.mingyang@example.com\n\n【教育背景】\n2014.09-2018.06 中国人民大学 工商管理 本科 (985)\n\n【工作经历】\n2021.03-至今 美团 产品经理 (P6)\n- 美团到店产品, 负责商家成长方向\n- 中小商家成长路径设计, 月活商家增长 30%\n- 跨部门协调: 销售/运营/技术\n\n2018.06-2021.02 滴滴 高级产品\n- 出行产品, 顺风车业务\n- 顺风车日订单从 100 万 增长 至 300 万\n- 2018-2019 顺风车安全事件期间, 主导产品整改\n\n【项目经验】\n美团商家成长体系 (2021.03-至今) - 产品经理\n- 中小商家分级体系, 从 L1 到 L5\n- 月活商家增长 30%, 商家留存提升 15%\n\n【技能】\n- 工具: Axure, SQL, 飞书文档\n- 方法论: 用户访谈, 需求分析, 行业研究\n- 领域: toC 产品, 商家增长, 出行\n\n【职业 gap】\n2018.01-2018.05 求职过渡期 (毕业后到入职滴滴前 5 个月)\n\n【其他】\n- 985 人大本科, 校招进滴滴\n- 英语 CET-6",
+    "_scenario": "弱匹配候选人 - 测试创业经历/技术深度/管理规模都低 confidence, 验证 riskFlag 自动标"
+  }
+]

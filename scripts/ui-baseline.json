@@ -1,0 +1,11 @@
+{
+  "_comment": "界面一致性棘轮基线 (只降不升): preflight 第 9 节每次重算, 高于基线即失败; 迁移后请手动下调。口径见 scripts/ui-ratchet.mjs。",
+  "updatedAt": "2026-12-21",
+  "rawFontSize": 0,
+  "rawBorderRadius": 0,
+  "hBtnLegacy": 0,
+  "hCardLegacy": 0,
+  "legacyTokenRefs": 0,
+  "inlineStyleAttrs": 80,
+  "pagesWithoutPageHeader": 0
+}

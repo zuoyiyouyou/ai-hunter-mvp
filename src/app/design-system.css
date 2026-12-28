@@ -1,0 +1,1431 @@
+/* ============================================================
+ * AI Hunter · 设计系统 v2
+ * 2026-11-26 维护者拍板: 自建 token + 组件层, 单一强调色
+ *
+ * 本文件是**权威层**, 在 globals.css 之后 import, 覆盖旧版本层。
+ * 旧层仍在 globals.css 里, 是因为还有 65 个页面没迁移;
+ * 页面迁移完一批, 对应的旧规则就删。
+ *
+ * 三条硬约束 (pre-flight 必查):
+ *   1. 唯一强调色 = 蓝 (hue 221°, #2563eb)。
+ *      色值取自旧登录页原生蓝(维护者 2026-09-02 拍板的"蓝色 macOS 窗口风"),
+ *      整站与登录页同色; 旧靛蓝 #4f46e5 与上一版品牌金全站退役。
+ *   2. 唯一灰阶 = Stone 暖灰。冷灰 (Gray/Tailwind slate) 全站退役。
+ *   3. 圆角只有 4 / 6 / 8 / 999 四档, 不许出现别的值。
+ * ============================================================ */
+
+/* ------------------------------------------------------------
+ * 1. Token 层
+ * ------------------------------------------------------------ */
+:root {
+  /* ---- 画布与表面 ---- */
+  --ds-canvas: #fafaf9;          /* 页面底 */
+  --ds-surface: #ffffff;         /* 卡片面 */
+  --ds-surface-2: #f5f5f4;       /* 凹陷面 / 表头 */
+  --ds-border: #e7e5e4;
+  --ds-border-strong: #d6d3d1;
+  --ds-divider: #f0efed;
+
+  /* ---- 文字 (唯一一套暖灰) ---- */
+  --ds-text-1: #1c1917;          /* 正文     17.5:1 on #fff */
+  --ds-text-2: #57534e;          /* 次级      7.6:1 */
+  --ds-text-3: #78716c;          /* 辅助说明  4.8:1 */
+  --ds-text-4: #a8a29e;          /* 禁用/装饰 2.5:1, 不可用于正文 */
+
+  /* ---- 唯一强调色: 蓝 ----
+   * 色值全部取自旧登录页原生蓝色族(维护者 2026-09-02 亲自拍板
+   * 的"蓝色 macOS 窗口风", globals.css --blue / --blue-light /
+   * --blue-deep), 不是另挑的色。整站与登录页同色, 单一强调色。
+   * 选它而不选上一版金: 白字对比 5.17:1 (金 4.87:1), 更达标。 */
+  --ds-accent: #2563eb;          /* 实心按钮底 + 白字 5.17:1 */
+  --ds-accent-hover: #1d4ed8;    /* 登录页 blue-deep */
+  --ds-accent-press: #1e40af;    /* 8.72:1 */
+  --ds-accent-brand: #2563eb;    /* 品牌/logo 方块(同 accent, 蓝底白字) */
+  --ds-accent-ink: #1d4ed8;      /* 蓝色文字, 白底 6.70:1 */
+  --ds-accent-soft: #eff6ff;     /* 选中态底 */
+  --ds-accent-softer: #f5f8ff;
+  --ds-accent-line: #bfdbfe;     /* 蓝色细边 */
+  --ds-on-accent: #ffffff;       /* 强调色底上的前景色(按钮文字 / 徽章字) */
+
+  /* ---- 语义色: 一律"深字 + 浅底"形态, 与蓝色强调色彻底分离 ----
+   * info 原为蓝(#1e40af), 强调色转蓝后同色相打架, 改为青。 */
+  --ds-ok-ink: #15803d;      --ds-ok-soft: #f0fdf4;   /* 4.79:1 */
+  --ds-warn-ink: #92400e;    --ds-warn-soft: #fffbeb;  /* 6.84:1 */
+  --ds-danger-ink: #b91c1c;  --ds-danger-soft: #fef2f2; /* 5.91:1 */
+  --ds-info-ink: #0e7490;    --ds-info-soft: #ecfeff;   /* 5.15:1 */
+
+  /* 语义色细边(浅底卡片的描边用, 只做分隔不承载文字) */
+  --ds-warn-line: #fde68a;
+  --ds-danger-line: #fbd5d5;
+
+  /* ---- 圆角: 唯一刻度 ---- */
+  --ds-r-sm: 4px;
+  --ds-r-md: 6px;
+  --ds-r-lg: 8px;
+  --ds-r-pill: 999px;
+
+  /* ---- 阴影: 带底色调, 不用纯黑 ---- */
+  --ds-shadow-1: 0 1px 2px rgba(28, 25, 23, 0.05);
+  --ds-shadow-2: 0 2px 8px rgba(28, 25, 23, 0.06);
+  --ds-shadow-pop: 0 12px 32px rgba(28, 25, 23, 0.12);
+
+  /* 2026-12-21: 弹窗遮罩 / 弹窗阴影 / 横幅 chip 底色 —— 原 3 处内联 rgba 迁出为 token */
+  --ds-overlay-strong: rgba(0, 0, 0, 0.5);
+  --ds-shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.3);
+  --ds-on-brand-soft: rgba(255, 255, 255, 0.18);
+
+  /* ---- 间距刻度 ---- */
+  --ds-s1: 4px;
+  --ds-s2: 8px;
+  --ds-s3: 12px;
+  --ds-s4: 16px;
+  --ds-s5: 20px;
+  --ds-s6: 24px;
+  --ds-s8: 32px;
+  --ds-s10: 40px;
+  --ds-s12: 48px;
+
+  /* ---- 字号 / 行高刻度 (2026-12-19 补齐) ----
+   * 之前没有字号 token: tsx 里裸 fontSize 数字 315 处 (12×151 / 11×67 / 13×30 / 10×29 ...),
+   * 同一类说明文字这页 11 那页 12, 每处"差不多但不一样"。
+   * 档位按存量实际用量收敛, 新代码用 token; 存量随页面迁移替换 (preflight 第 9 节棘轮只降不升)。
+   *   1=10 2=11 3=12 4=13 5=14 6=15 7=16 8=18 9=22 10=28 */
+  --ds-fs-1: 10px;
+  --ds-fs-2: 11px;
+  --ds-fs-3: 12px;
+  --ds-fs-4: 13px;
+  --ds-fs-5: 14px;
+  --ds-fs-6: 15px;
+  --ds-fs-7: 16px;
+  --ds-fs-8: 18px;
+  --ds-fs-9: 22px;
+  --ds-fs-10: 28px;
+  --ds-fs-display: 44px;  /* 大号数字展示 (评分/分数等英雄数) */
+
+  /* ---- 行高刻度 ---- */
+  --ds-lh-1: 1.4;
+  --ds-lh-2: 1.6;
+
+  /* ---- 骨架尺寸 ---- */
+  --ds-topbar-h: 56px;
+  --ds-sidebar-w: 216px;
+  --ds-page-max: 1440px;  /* 页面内容最大宽（全站统一，与 .ds-page 对齐） */
+
+  /* ---- 骨架屏微光 ---- */
+  --ds-skel-sheen: #f0efed;
+}
+
+/* ------------------------------------------------------------
+ * 1b. 旧变量重映射
+ * 存量代码还在用 var(--brand-2) / var(--primary) / var(--gold-grad) ...
+ * 在这里一次性改义, 所有旧写法自动切到 v2 系统, 不用逐个改。
+ * 等页面迁移完, 这段连同被映射的旧变量一起删。
+ * ------------------------------------------------------------ */
+:root {
+  /* 品牌色 → 蓝 */
+  --brand: var(--ds-accent);
+  --brand-2: var(--ds-accent-hover);
+  --brand-3: var(--ds-accent-ink);
+  --brand-soft: var(--ds-accent-soft);
+  --primary: var(--ds-accent);
+  --primary-hover: var(--ds-accent-hover);
+  --primary-shadow: 0 1px 2px rgba(28, 25, 23, 0.12);
+
+  /* 旧金色变量名退役: 值改指蓝色, 渐变一并退化为纯色 */
+  --gold: var(--ds-accent-brand);
+  --gold-deep: var(--ds-accent);
+  --gold-soft: var(--ds-accent-soft);
+  --gold-grad: var(--ds-accent);
+
+  /* 中性色 → 唯一一套暖灰 */
+  --bg: var(--ds-canvas);
+  --surface: var(--ds-surface);
+  --border: var(--ds-border);
+  --divider: var(--ds-divider);
+  --text-1: var(--ds-text-1);
+  --text-2: var(--ds-text-2);
+  --text-3: var(--ds-text-3);
+  --text-4: var(--ds-text-4);
+
+  /* 角色色退役: 角色靠文字标签区分, 不再用 5 种色相 */
+  --role-advisor: var(--ds-text-2);
+  --role-leader: var(--ds-text-2);
+  --role-boss: var(--ds-text-2);
+  --role-admin: var(--ds-text-2);
+  --role-finance: var(--ds-text-2);
+
+  /* 流程阶段: 只保留 4 个语义色调, 全部"深字 + 浅底"形态。
+     Offer 是关键里程碑, 独占强调色(蓝)。 */
+  --status-active: var(--ds-ok-ink);
+  --status-active-soft: var(--ds-ok-soft);
+  --status-passive: var(--ds-warn-ink);
+  --status-passive-soft: var(--ds-warn-soft);
+  --status-interviewing: var(--ds-info-ink);
+  --status-interviewing-soft: var(--ds-info-soft);
+  --status-offered: var(--ds-accent-ink);
+  --status-offered-soft: var(--ds-accent-soft);
+  --status-placed: var(--ds-text-2);
+  --status-placed-soft: var(--ds-surface-2);
+  --status-archived: var(--ds-text-3);
+  --status-archived-soft: var(--ds-surface-2);
+
+  /* 语义色对齐 */
+  --success: var(--ds-ok-ink);
+  --success-soft: var(--ds-ok-soft);
+  --warn: var(--ds-warn-ink);
+  --warn-soft: var(--ds-warn-soft);
+  --danger: var(--ds-danger-ink);
+  --danger-soft: var(--ds-danger-soft);
+  --accent: var(--ds-accent-ink);
+  --accent-soft: var(--ds-accent-soft);
+
+  /* 补定义: 这几个变量以前**从来没定义过**, 全靠 var(--x, #hex) 的兜底在偷偷工作。
+     其中 --warning 未定义会让 `color: var(--warning)` 整条失效(退回继承色),
+     警告根本显示不出琥珀色; --purple 更是凭空多出来的一个色相。
+     现在给出正确定义, 兜底即可安全移除。 */
+  --primary-soft: var(--ds-accent-soft);
+  --teal: var(--ds-info-ink);
+  --warning: var(--ds-warn-ink);
+  --purple: var(--ds-text-3);
+
+  /* 灰阶旧名 → 唯一暖灰刻度 */
+  --gray-100: var(--ds-text-1);
+  --gray-90: #262626;
+  --gray-80: #393939;
+  --gray-70: #525252;
+  --gray-60: #6f6f6f;
+  --gray-50: var(--ds-text-3);
+  --gray-40: var(--ds-text-4);
+  --gray-30: var(--ds-border-strong);
+  --gray-20: var(--ds-border);
+  --gray-10: var(--ds-surface-2);
+
+  /* 圆角统一到四档 */
+  --r-sm: var(--ds-r-sm);
+  --r-md: var(--ds-r-md);
+}
+
+/* ------------------------------------------------------------
+ * 2. 全局基线
+ * ------------------------------------------------------------ */
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Source Han Sans CN",
+    "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ds-text-1);
+  background: var(--ds-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ds-text-1);
+}
+
+/* ------------------------------------------------------------
+ * 3. 应用骨架
+ * ------------------------------------------------------------ */
+.h-app {
+  display: flex;
+  min-height: 100vh;
+  background: var(--ds-canvas);
+}
+
+.h-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- 侧栏 ---- */
+.h-sidebar {
+  width: var(--ds-sidebar-w);
+  flex-shrink: 0;
+  background: var(--ds-canvas);
+  border-right: 1px solid var(--ds-border);
+  color: var(--ds-text-2);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.h-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--ds-s5);
+  height: var(--ds-topbar-h);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.h-sidebar-nav {
+  flex: 1;
+  padding: var(--ds-s5) var(--ds-s3);
+  min-height: 0;
+}
+
+.h-sidebar-section {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ds-text-3);
+  padding: var(--ds-s4) var(--ds-s3) var(--ds-s2);
+  letter-spacing: 0.02em;
+}
+
+.h-sidebar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s2);
+  padding: 7px var(--ds-s3);
+  margin-bottom: 1px;
+  border-radius: var(--ds-r-sm);
+  font-size: 13px;
+  color: var(--ds-text-2);
+  border-left: 2px solid transparent;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.h-sidebar-item:hover {
+  background: rgba(28, 25, 23, 0.04);
+  color: var(--ds-text-1);
+}
+
+.h-sidebar-item[data-active="true"] {
+  background: var(--ds-accent-soft);
+  color: var(--ds-text-1);
+  font-weight: 600;
+  border-left-color: var(--ds-accent);
+}
+
+.h-sidebar-badge {
+  background: rgba(28, 25, 23, 0.06);
+  color: var(--ds-text-3);
+  border-radius: var(--ds-r-pill);
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 500;
+}
+
+.h-sidebar-item[data-active="true"] .h-sidebar-badge {
+  background: var(--ds-accent);
+  color: #fff;
+}
+
+.h-sidebar-user {
+  border-top: 1px solid var(--ds-border);
+  padding: var(--ds-s3) var(--ds-s5);
+  flex-shrink: 0;
+}
+
+/* ---- 顶栏 ---- */
+.h-topbar {
+  height: var(--ds-topbar-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s3);
+  padding: 0 var(--ds-s6);
+  background: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.h-hamburger {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: var(--ds-r-md);
+  color: var(--ds-text-2);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.h-hamburger:hover {
+  background: var(--ds-surface-2);
+}
+
+
+
+
+.h-topbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+}
+
+.h-icon-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--ds-r-md);
+  color: var(--ds-text-2);
+}
+
+.h-icon-btn:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+/* ---- 页面容器 ---- */
+.h-page {
+  flex: 1;
+  min-width: 0;
+  padding: var(--ds-s6);
+}
+
+.ds-page {
+  max-width: var(--ds-page-max);
+  margin: 0 auto;
+}
+
+/* ---- 头像 ---- */
+.h-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ds-r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------
+ * 4. 组件层 (ds-*)
+ * ------------------------------------------------------------ */
+
+/* ---- 按钮 ---- */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--ds-r-md);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.ds-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ds-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ds-btn--sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: var(--ds-r-sm);
+}
+
+.ds-btn--lg {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.ds-btn--full {
+  width: 100%;
+}
+
+.ds-btn--primary {
+  background: var(--ds-accent);
+  color: #fff;
+}
+
+.ds-btn--primary:hover:not(:disabled) {
+  background: var(--ds-accent-hover);
+}
+
+.ds-btn--default {
+  background: var(--ds-surface);
+  color: var(--ds-text-1);
+  border-color: var(--ds-border-strong);
+}
+
+.ds-btn--default:hover:not(:disabled) {
+  background: var(--ds-surface-2);
+}
+
+.ds-btn--ghost {
+  background: transparent;
+  color: var(--ds-text-2);
+}
+
+.ds-btn--ghost:hover:not(:disabled) {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.ds-btn--danger {
+  background: var(--ds-danger-ink);
+  color: #fff;
+}
+
+.ds-btn--danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.ds-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ds-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--ds-r-pill);
+  animation: ds-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- 卡片 ----
+ * v2.1: 加极浅投影。原来只有 1px 描边, 卡片与 #fafaf9 画布明度差太小,
+ * 一屏多卡时边界发虚、看不出分组。shadow-1 只有 5% 不透明度,
+ * 作用是"把面抬起来", 不是做浮夸的浮层。 */
+.ds-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  box-shadow: var(--ds-shadow-1);
+}
+
+.ds-card__hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+  padding: var(--ds-s4) var(--ds-s5);
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.ds-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.ds-card__desc {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin: 2px 0 0;
+}
+
+.ds-card__extra {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-shrink: 0;
+}
+
+.ds-card__bd {
+  padding: var(--ds-s5);
+}
+
+/* 无内边距模式 (Card 的 padded={false}) */
+.ds-card--flush .ds-card__bd {
+  padding: 0;
+}
+
+.ds-card--hoverable {
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.ds-card--hoverable:hover {
+  border-color: var(--ds-border-strong);
+  box-shadow: var(--ds-shadow-2);
+  transform: translateY(-1px);
+}
+
+/* ---- 分区 ---- */
+.ds-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s3);
+}
+
+.ds-section__hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+}
+
+.ds-section__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0;
+}
+
+.ds-section__desc {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin: 0;
+}
+
+.ds-section__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-shrink: 0;
+}
+
+/* ---- 页头 ---- */
+.ds-pagehead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-s4);
+  margin-bottom: var(--ds-s6);
+  flex-wrap: wrap;
+}
+
+.ds-pagehead__title {
+  /* v2.1: 20→22px。页面标题与卡片标题(15px)原来只差 6px,
+     层级拉不开, 一屏看下来不知道哪是主哪是次。 */
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--ds-text-1);
+  margin: 0;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.ds-pagehead__desc {
+  font-size: 13px;
+  color: var(--ds-text-3);
+  margin: 4px 0 0;
+}
+
+.ds-pagehead__crumb {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-pagehead__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+/* ---- 指标块 ---- */
+.ds-stat {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4) var(--ds-s5);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  box-shadow: var(--ds-shadow-1);
+}
+
+.ds-stat__label {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  letter-spacing: 0.02em;
+}
+
+.ds-stat__value {
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ds-text-1);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-stat--accent .ds-stat__value {
+  color: var(--ds-accent);
+}
+
+.ds-stat__hint {
+  font-size: 12px;
+  color: var(--ds-text-4);
+}
+
+.ds-stat--ok .ds-stat__value { color: var(--ds-ok-ink); }
+.ds-stat--warn .ds-stat__value { color: var(--ds-warn-ink); }
+.ds-stat--danger .ds-stat__value { color: var(--ds-danger-ink); }
+.ds-stat--info .ds-stat__value { color: var(--ds-info-ink); }
+
+/* ---- 表单 ---- */
+.ds-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ds-field__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ds-text-2);
+}
+
+.ds-field__req {
+  color: var(--ds-danger-ink);
+  margin-left: 2px;
+  font-weight: 600;
+}
+
+.ds-field__aside {
+  margin-left: var(--ds-s2);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ds-text-4);
+}
+
+.ds-field__control {
+  height: 34px;
+  padding: 0 var(--ds-s3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-r-md);
+  color: var(--ds-text-1);
+  font-size: 13px;
+  width: 100%;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ds-field__control::placeholder {
+  color: var(--ds-text-4);
+}
+
+.ds-field__control:focus {
+  outline: none;
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* ------------------------------------------------------------
+ * ds Field 的容器也是 .ds-field__control —— 同一个类同时扮演
+ * "视觉输入框"和"控件槽位"两种角色, 导致两个问题:
+ *   1. 固定 height:34px → 放 textarea / 多行内容时溢出, 压到下一个字段
+ *   2. 容器自带边框 + 内部 input 也自带边框 → 框中框(输入框右侧多一道竖线)
+ *
+ * 修法: 容器负责"唯一的视觉框", 高度自适应; 内层控件一律去边框透明化,
+ * 由容器提供外观与焦点环。
+ * ------------------------------------------------------------ */
+.ds-field > .ds-field__control {
+  height: auto;
+  min-height: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s1);
+  padding: 6px var(--ds-s3);
+}
+
+/* 内层是 ds Input / Select(自带 .ds-field__control) */
+.ds-field > .ds-field__control > .ds-field__control {
+  border: none;
+  background: transparent;
+  padding: 0;
+  height: auto;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+}
+
+/* 内层是原生 input / select / textarea */
+.ds-field > .ds-field__control > input,
+.ds-field > .ds-field__control > select,
+.ds-field > .ds-field__control > textarea {
+  border: none;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  min-height: 20px;
+  flex: 1;
+  font: inherit;
+  color: inherit;
+}
+
+.ds-field > .ds-field__control > textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.ds-field > .ds-field__control > input::placeholder,
+.ds-field > .ds-field__control > textarea::placeholder {
+  color: var(--ds-text-4);
+}
+
+/* 焦点环由容器提供(内层控件已无边框) */
+.ds-field > .ds-field__control:focus-within {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.ds-field__hint {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.ds-field__error {
+  font-size: 12px;
+  color: var(--ds-danger-ink);
+}
+
+.ds-field--error .ds-field__control {
+  border-color: var(--ds-danger-ink);
+}
+
+textarea.ds-field__control {
+  height: auto;
+  padding: var(--ds-s2) var(--ds-s3);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* ---- 标签 ---- */
+.ds-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* v2.1: 字号抬到 12px 后, 20px 高偏挤, 中文上下贴着边框。高度 +2px。 */
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--ds-r-sm);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-2);
+}
+
+.ds-tag--sm {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.ds-tag--accent {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+}
+
+.ds-tag--ok {
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok-ink);
+}
+
+.ds-tag--warn {
+  background: var(--ds-warn-soft);
+  color: var(--ds-warn-ink);
+}
+
+.ds-tag--danger {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+}
+
+.ds-tag--info {
+  background: var(--ds-info-soft);
+  color: var(--ds-info-ink);
+}
+
+/* ---- 焦点态: 统一强调色 ---- */
+input:focus,
+select:focus,
+textarea:focus{
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  outline: none;
+}
+
+/* ---- 小有 AI 悬浮球: 去渐变去发光, 改纯色 ---- */
+.xiaoyou-fab {
+  background: var(--ds-accent);
+  box-shadow: var(--ds-shadow-2);
+}
+
+.xiaoyou-fab:hover {
+  background: var(--ds-accent-hover);
+  box-shadow: var(--ds-shadow-pop);
+}
+
+/* ---- 数据表格 ----
+ * 关键: 外层是 overflow:auto 的独立滚动容器。绝不能用 overflow:hidden,
+ * 它会抢走滚动上下文, 让 position:sticky 的表头吸不住(顶部留一段空白)。
+ * 圆角不靠容器裁切, 由首末单元格单独设。 */
+.ds-table {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  overflow: hidden;
+}
+
+.ds-table--flush {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ds-table__scroll {
+  overflow: auto;
+  max-height: calc(100vh - 320px);
+}
+
+.ds-table__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  /* v2.1: 表格里大量分数/年限/薪资, 等宽数字让同一列上下对齐,
+     扫读时不用重新定位。中文不受影响。 */
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-table__table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ds-surface-2);
+  color: var(--ds-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  padding: var(--ds-s2) var(--ds-s4);
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.ds-table__table td {
+  padding: var(--ds-s3) var(--ds-s4);
+  border-bottom: 1px solid var(--ds-divider);
+  color: var(--ds-text-1);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ds-table__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ds-table__table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.ds-table__table tbody tr:hover td {
+  background: var(--ds-surface-2);
+}
+
+.ds-table__table td:first-child {
+  border-top-left-radius: var(--ds-r-lg);
+}
+
+.ds-table__table td:last-child {
+  border-top-right-radius: var(--ds-r-lg);
+}
+
+.ds-table__footer {
+  padding: var(--ds-s2) var(--ds-s4);
+  border-top: 1px solid var(--ds-border);
+  font-size: 12px;
+  color: var(--ds-text-3);
+  background: var(--ds-surface);
+}
+
+/* ---- 工具栏 ---- */
+.ds-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s3);
+  flex-wrap: wrap;
+  padding: var(--ds-s3) var(--ds-s4);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+}
+
+.ds-toolbar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.ds-toolbar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* ---- 标签页 ---- */
+.ds-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s1);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ds-border);
+  padding-bottom: var(--ds-s1);
+}
+
+.ds-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  padding: var(--ds-s2) var(--ds-s3);
+  border-radius: var(--ds-r-md);
+  font-size: 13.5px;
+  color: var(--ds-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  text-decoration: none;
+}
+
+.ds-tabs__item:hover {
+  background: var(--ds-surface-2);
+  color: var(--ds-text-1);
+}
+
+.ds-tabs__item--active {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+}
+
+.ds-tabs__badge {
+  font-size: 12px;
+  padding: 1px 6px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-surface-2);
+  color: var(--ds-text-3);
+  font-weight: 500;
+}
+
+.ds-tabs__item--active .ds-tabs__badge {
+  background: var(--ds-accent-line);
+  color: var(--ds-accent-ink);
+}
+
+/* ---- 空态 ---- */
+.ds-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-s2);
+  padding: var(--ds-s10) var(--ds-s5);
+  text-align: center;
+}
+
+.ds-empty__icon {
+  color: var(--ds-text-4);
+}
+
+.ds-empty__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-2);
+}
+
+.ds-empty__desc {
+  font-size: 13px;
+  color: var(--ds-text-3);
+  max-width: 42ch;
+  line-height: 1.6;
+}
+
+.ds-empty__action {
+  margin-top: var(--ds-s2);
+}
+
+/* ---- 提示条 ---- */
+.ds-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-s3);
+  padding: var(--ds-s3) var(--ds-s4);
+  border-radius: var(--ds-r-md);
+  border: 1px solid transparent;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ds-banner__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ds-banner__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-banner__title {
+  font-weight: 600;
+}
+
+.ds-banner__text {
+  color: inherit;
+}
+
+.ds-banner__action {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.ds-banner--info {
+  background: var(--ds-info-soft);
+  color: var(--ds-info-ink);
+  border-color: transparent;
+}
+
+.ds-banner--warn {
+  background: var(--ds-warn-soft);
+  color: var(--ds-warn-ink);
+}
+
+.ds-banner--danger {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+}
+
+.ds-banner--ok {
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok-ink);
+}
+
+.ds-banner--accent {
+  background: var(--ds-accent-softer);
+  color: var(--ds-accent-ink);
+  border-color: var(--ds-accent-line);
+}
+
+/* ---- 描述列表 ---- */
+.ds-desc {
+  display: grid;
+  gap: var(--ds-s4) var(--ds-s6);
+  margin: 0;
+}
+
+.ds-desc__item {
+  min-width: 0;
+}
+
+.ds-desc__item--full {
+  grid-column: 1 / -1;
+}
+
+.ds-desc__label {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin-bottom: var(--ds-s1);
+}
+
+.ds-desc__value {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ds-text-1);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+/* ------------------------------------------------------------
+ * 5. 移动端骨架
+ * ------------------------------------------------------------ */
+@media (max-width: 900px) {
+  .h-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    transform: translateX(-100%);
+    /* 关闭态移出视口后隐藏, 避免内部链接仍可被键盘 Tab 聚焦 */
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+    box-shadow: var(--ds-shadow-pop);
+    background: var(--ds-canvas);
+  }
+
+  .h-sidebar.is-drawer-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  .ds-pagehead__actions {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .h-hamburger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .h-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(28, 25, 23, 0.32);
+    z-index: 55;
+  }
+
+  .h-page {
+    padding: var(--ds-s4);
+  }
+
+  .h-topbar {
+    padding: 0 var(--ds-s4);
+  }
+
+}
+
+/* ---- 窄屏顶栏: 搜索框收成图标位, 快捷键提示隐藏 ---- */
+@media (max-width: 640px) {
+  .h-topbar {
+    gap: var(--ds-s2);
+    padding: 0 var(--ds-s3);
+  }
+
+  .v750-search-shortcut {
+    display: none;
+  }
+
+  .v750-global-search {
+    min-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------
+ * 5b. 窄屏: 卡片头部纵向堆叠
+ * ------------------------------------------------------------
+ * .ds-card__extra 默认 flex-shrink:0 (桌面端"操作区不压缩"是对的),
+ * 但窄屏下操作区里的筛选 chips + 按钮会撑破视口(实测 /admin 在 390px
+ * 下 scrollWidth 458 > clientWidth 379)。
+ * 这里改成: 头部转纵向, 操作区允许换行并可收缩。
+ * ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  .ds-card__hd {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--ds-s3);
+    padding: var(--ds-s4);
+  }
+
+  .ds-card__extra {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .ds-card__extra > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* ------------------------------------------------------------
+ * 6. 表格手机端降级
+ * ------------------------------------------------------------
+ * ≤720px 时表格转成卡片: 隐藏表头, 每个 td 变成一行,
+ * 字段名取自 td 的 data-label 属性。
+ * 调用方约定: 每个 td 都要写 data-label="列名"。
+ * ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  .ds-table__scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ds-table__table {
+    min-width: 0 !important;
+  }
+
+  .ds-table__table thead {
+    display: none;
+  }
+
+  .ds-table__table,
+  .ds-table__table tbody,
+  .ds-table__table tr,
+  .ds-table__table td {
+    display: block;
+    width: auto;
+  }
+
+  .ds-table__table tr {
+    border-bottom: 1px solid var(--ds-border);
+    padding: var(--ds-s2) var(--ds-s3);
+  }
+
+  .ds-table__table tr:last-child {
+    border-bottom: none;
+  }
+
+  .ds-table__table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ds-s4);
+    padding: var(--ds-s1) 0;
+    border-bottom: none;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .ds-table__table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--ds-text-3);
+    text-align: left;
+  }
+
+  .ds-table__table td:first-child {
+    border-top-left-radius: 0;
+  }
+
+  .ds-table__table td:last-child {
+    border-top-right-radius: 0;
+  }
+
+  .ds-table__table tbody tr:hover td {
+    background: transparent;
+  }
+}
+
+/* ============================================================
+ * v2.1 · 收尾层 (2026-12-02)
+ *
+ * 这一层只做"视觉手感", 不改任何布局与语义:
+ *   - 选中文字用强调色浅底, 而不是浏览器默认的深蓝块
+ *   - 滚动条收细, 让它退到背景里 (Windows 上默认滚动条很粗, 打断版面)
+ *   - 键盘焦点用 accent 外环, 鼠标点击不出现 (focus-visible)
+ *   - 可点击元素补 0.14s 过渡, 消除"硬切"
+ * ============================================================ */
+
+::selection {
+  background: var(--ds-accent-soft);
+  color: var(--ds-text-1);
+}
+
+/* 细滚动条: Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-border-strong) transparent;
+}
+
+/* 细滚动条: WebKit (Chrome / Edge / Safari) */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--ds-border-strong);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--ds-r-pill);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--ds-text-4);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 键盘焦点: 只在键盘导航时出现外环, 鼠标点击不出现 */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+  border-radius: var(--ds-r-sm);
+}
+
+/* 可点击卡片/行的手感 */
+a,
+.ds-btn,
+.ds-tag,
+.ds-table__table th {
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    color 0.14s ease, opacity 0.14s ease;
+}

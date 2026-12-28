@@ -1,0 +1,52 @@
+name: Bug 反馈
+description: 使用中遇到报错、页面异常或数据问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先确认没有包含真实候选人隐私信息（姓名、手机号、邮箱、真实简历）。
+        安全问题请勿公开提交，请按 SECURITY.md 走私密报告。
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 部署方式
+      placeholder: 例如 0.8.83.0 / macOS 本地版；或源码部署
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 登录 / 账号权限
+        - 客户 / 项目
+        - 候选人 / 简历解析
+        - 推荐报告 / 导出
+        - 面试 / Offer / 入职
+        - 发票 / 合同
+        - MCP / 浏览器扩展 / 飞书
+        - macOS 本地安装包
+        - 界面 / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 发生了什么？预期应该是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开…
+        2. 点击…
+        3. 看到…
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图（可选）
+      description: 本地版日志在 ~/.ai-hunter/logs/；请先打码敏感信息

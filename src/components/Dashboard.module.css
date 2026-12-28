@@ -1,0 +1,496 @@
+/* AI Hunter · T2.3A 首页 Dashboard 样式
+ * 约束: 单一强调色 (--ds-accent) · 不用渐变/glassmorphism/紫色
+ * 颜色一律走设计系统 token, 本文件不写死色值。
+ * 响应式: 桌面 4 列 · 平板 2 列 · 手机 1 列
+ */
+
+.dashboard {
+  min-height: 100vh;
+  background: var(--ds-canvas);
+  /* 2026-12-11: 挂上容器查询 ——
+     首页现在套了 AppShell (有侧栏), 内容区宽度 = 视口 - 侧栏, 比视口窄。
+     原来的 @media 断点按**视口**算 ⇒ 视口 1152 时判定"够宽"保持 4 列,
+     但内容区只有 937px ⇒ 4 张卡挤不下, 右侧被裁 (维护者 12-11 截图暴露)。
+     改用容器查询: 按**内容区实际宽度**决定列数, 不会再被裁。 */
+  container-type: inline-size;
+  container-name: dash;
+}
+
+/* ===== 主体 ===== */
+.main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--ds-s6) var(--ds-s6) var(--ds-s12);
+}
+
+/* ===== 1. 欢迎 Banner (纯色,不用渐变) ===== */
+.welcome {
+  background: var(--ds-accent);
+  color: var(--ds-surface);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s6) var(--ds-s8);
+  margin-bottom: var(--ds-s6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s4);
+}
+
+.welcomeText h1 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 var(--ds-s1);
+  letter-spacing: 0.2px;
+}
+
+.welcomeText p {
+  font-size: 13px;
+  margin: 0;
+  opacity: 0.92;
+  line-height: 1.6;
+}
+
+.welcomeText strong {
+  font-weight: 600;
+  background: var(--ds-accent-hover);
+  color: var(--ds-surface);
+  padding: 1px 6px;
+  border-radius: var(--ds-r-sm);
+  margin: 0 2px;
+}
+
+.welcomeTime {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Section 通用 ===== */
+.section {
+  margin-bottom: var(--ds-s6);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--ds-s3);
+}
+
+.sectionTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  margin: 0;
+}
+
+.sectionDesc {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  margin: 2px 0 0;
+}
+
+.sectionLink {
+  font-size: 12px;
+  color: var(--ds-accent-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.sectionLink:hover {
+  text-decoration: underline;
+}
+
+/* ===== 2. AI 工具 8 大入口 (4 列) ===== */
+.toolsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.toolCard {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4);
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s2);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.toolCard:hover {
+  border-color: var(--ds-accent);
+  box-shadow: var(--ds-shadow-2);
+  color: inherit;
+}
+
+.toolCard:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.toolIcon {
+  width: 40px;
+  height: 40px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  border-radius: var(--ds-r-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--ds-s1);
+}
+
+.toolIcon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.toolName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolName .badge {
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  padding: 1px 5px;
+  border-radius: var(--ds-r-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.toolDesc {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  line-height: 1.5;
+  margin: 0;
+  min-height: 18px;
+}
+
+/* ===== 3. 最近 3 候选人 ===== */
+.candidatesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-s3);
+}
+
+.candidateCard {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s4);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s3);
+  transition: border-color 150ms ease;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.candidateCard:hover {
+  border-color: var(--ds-accent);
+  color: inherit;
+}
+
+.candidateAvatar {
+  width: 44px;
+  height: 44px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  border-radius: var(--ds-r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.candidateAvatar.high {
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok-ink);
+}
+
+.candidateInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.candidateName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+}
+
+.candidateMeta {
+  font-size: 12px;
+  color: var(--ds-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidateScore {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ds-accent-ink);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.candidateScore.medium {
+  color: var(--ds-warn-ink);
+}
+
+.candidateScore.low {
+  color: var(--ds-text-3);
+}
+
+.scoreUnit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ds-text-3);
+  margin-left: 1px;
+}
+
+/* ===== 4. 关键数据 (3 列) ===== */
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-s3);
+  margin-bottom: var(--ds-s6);
+}
+
+.statCard {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s5) var(--ds-s6);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s4);
+  min-width: 0;
+}
+
+.statIcon {
+  width: 44px;
+  height: 44px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  border-radius: var(--ds-r-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.statIcon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.statBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.statValue {
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--ds-text-1);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--ds-s1);
+}
+
+.statLabel {
+  font-size: 12px;
+  color: var(--ds-text-3);
+}
+
+.statDelta {
+  font-size: 12px;
+  color: var(--ds-ok-ink);
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.statDelta.neutral {
+  color: var(--ds-text-3);
+}
+
+/* ===== 5. 最近活动 ===== */
+.activityList {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-lg);
+  padding: var(--ds-s1) 0;
+  list-style: none;
+  margin: 0;
+}
+
+.activityItem {
+  padding: var(--ds-s3) var(--ds-s5);
+  border-bottom: 1px solid var(--ds-divider);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s4);
+  font-size: 13px;
+}
+
+.activityItem:last-child {
+  border-bottom: none;
+}
+
+.activityTime {
+  font-size: 12px;
+  color: var(--ds-accent-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  min-width: 64px;
+}
+
+.activityText {
+  flex: 1;
+  color: var(--ds-text-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityTag {
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  padding: 2px 6px;
+  border-radius: var(--ds-r-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  flex-shrink: 0;
+}
+
+/* ===== 加载 / 空态 ===== */
+.loading,
+.empty {
+  padding: var(--ds-s12) var(--ds-s6);
+  text-align: center;
+  color: var(--ds-text-3);
+  font-size: 13px;
+}
+
+/* 骨架: 纯色呼吸, 不用渐变微光 */
+.skeletonBar {
+  height: 12px;
+  background: var(--ds-surface-2);
+  border-radius: var(--ds-r-sm);
+  margin: var(--ds-s2) auto;
+  position: relative;
+  overflow: hidden;
+}
+
+.skeletonBar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ds-skel-sheen);
+  opacity: 0;
+  animation: dashSkelPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes dashSkelPulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* ===== 响应式 ===== */
+/* 容器查询: 按内容区宽度 (套了侧栏后比视口窄) —— 平板 2 列 / 手机 1 列 */
+@container dash (max-width: 1024px) {
+  .toolsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .candidatesGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .main {
+    padding: var(--ds-s5) var(--ds-s5) var(--ds-s10);
+  }
+}
+
+@container dash (max-width: 640px) {
+  .main {
+    padding: var(--ds-s4) var(--ds-s4) var(--ds-s8);
+  }
+  .toolsGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsRow {
+    grid-template-columns: 1fr;
+  }
+  .candidatesGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 视口断点 (保留: 无壳场景或超宽屏时也生效) */
+@media (max-width: 1024px) {
+  .toolsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .candidatesGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .main {
+    padding: var(--ds-s5) var(--ds-s5) var(--ds-s10);
+  }
+}
+
+/* 手机 (≤ 640px): 全部 1 列 */
+@media (max-width: 640px) {
+  .main {
+    padding: var(--ds-s4) var(--ds-s4) var(--ds-s8);
+  }
+  .toolsGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsRow {
+    grid-template-columns: 1fr;
+  }
+  .welcome {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--ds-s5) var(--ds-s6);
+  }
+  .welcomeText h1 {
+    font-size: 18px;
+  }
+  .statCard {
+    padding: var(--ds-s4) var(--ds-s5);
+  }
+}

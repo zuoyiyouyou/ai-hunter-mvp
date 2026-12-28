@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "AI Hunter Connector",
+  "version": "1.0.0",
+  "description": "把猎聘 / 脉脉 / 51job 上的简历一键录入 AI Hunter（先查重，重复时给四个动作）。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://aihunter.example.com/*",
+    "*://*.liepin.com/*",
+    "*://*.maimai.cn/*",
+    "*://*.51job.com/*",
+    "*://*.ehire.51job.com/*"
+  ],
+  "action": {
+    "default_title": "AI Hunter",
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.liepin.com/*",
+        "*://*.maimai.cn/*",
+        "*://*.51job.com/*",
+        "*://*.ehire.51job.com/*"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
