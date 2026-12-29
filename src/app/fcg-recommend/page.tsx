@@ -117,9 +117,11 @@ export default async function FcgRecommendListPage() {
   );
 
   const total = reports.length;
-  const strongCount = reports.filter((r: any) => r.recommendation === "strong_recommend").length;
-  const avgScore = reports.length > 0
-    ? Math.round(reports.reduce((s: number, r: any) => s + (r.overallScore || 0), 0) / reports.length)
+  // 2026-12-29: 手动上传的推荐报告 (source="manual") 没有 AI 评分/结论, 不参与平均分与强烈推荐占比
+  const aiReports = reports.filter((r: any) => r.source !== "manual");
+  const strongCount = aiReports.filter((r: any) => r.recommendation === "strong_recommend").length;
+  const avgScore = aiReports.length > 0
+    ? Math.round(aiReports.reduce((s: number, r: any) => s + (r.overallScore || 0), 0) / aiReports.length)
     : 0;
 
   return (
@@ -150,8 +152,8 @@ export default async function FcgRecommendListPage() {
         <StatTile label="总报告数" value={total} />
         <StatTile
           label="强烈推荐占比"
-          value={total > 0 ? `${Math.round((strongCount / total) * 100)}%` : "0%"}
-          hint={`${strongCount}/${total}`}
+          value={aiReports.length > 0 ? `${Math.round((strongCount / aiReports.length) * 100)}%` : "0%"}
+          hint={`${strongCount}/${aiReports.length}`}
           tone="ok"
         />
         <StatTile label="平均综合评分" value={avgScore} hint="满分 100" accent />
@@ -164,7 +166,7 @@ export default async function FcgRecommendListPage() {
             <EmptyState
               icon={<Icon name="robot" size={24} />}
               title="暂无推荐报告"
-              description="点右上「新建推荐报告」生成第一份 AI 评估报告。"
+              description="点右上「新建推荐报告」生成 AI 评估报告，或直接上传做好的推荐报告。"
             />
           </CardBody>
         </Card>
@@ -278,9 +280,13 @@ export default async function FcgRecommendListPage() {
                   </div>
                 </td>
                 <td data-label="推荐结论">
-                  <Tag tone={REC_TAG_TONE[recKey] || "neutral"}>
-                    {RECOMMENDATION_LABELS[recKey] || r.recommendation}
-                  </Tag>
+                  {r.source === "manual" ? (
+                    <Tag tone="neutral">手动上传</Tag>
+                  ) : (
+                    <Tag tone={REC_TAG_TONE[recKey] || "neutral"}>
+                      {RECOMMENDATION_LABELS[recKey] || r.recommendation}
+                    </Tag>
+                  )}
                 </td>
                 <td data-label="生成时间" className="ai-cell-sub">
                   {new Date(r.createdAt).toLocaleString("zh-CN", { hour12: false })}

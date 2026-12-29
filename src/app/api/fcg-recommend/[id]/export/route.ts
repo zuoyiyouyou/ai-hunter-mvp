@@ -233,6 +233,18 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     }
 
+    // 2026-12-29: 手动上传的推荐报告没有 7 段 sections, 不走导出; 直接下载报告附件即可
+    if ((report as any).source === "manual") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "manual_report_not_exportable",
+          message: "手动上传的推荐报告无需导出，请直接下载报告附件",
+        },
+        { status: 400 },
+      );
+    }
+
     const sections = parseSections(report.sections);
     if (!sections) {
       return NextResponse.json({ ok: false, error: "sections_invalid" }, { status: 500 });

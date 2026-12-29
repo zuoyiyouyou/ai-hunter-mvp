@@ -13,16 +13,21 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button, Card, CardBody } from "@/components/ds";
 
 export function ReportAttachmentUpload({
   candidateId,
   candidateName,
+  reportId,
 }: {
   candidateId: string;
   candidateName?: string | null;
+  /** 2026-12-29: 传入报告 id 时把附件挂到该报告上 (详情页手动上传报告也走这里), 上传成功后刷新页面 */
+  reportId?: string | null;
 }) {
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
@@ -35,6 +40,7 @@ export function ReportAttachmentUpload({
     try {
       const fd = new FormData();
       fd.append("type", "recommendation");
+      if (reportId) fd.append("reportId", reportId);
       fd.append("file", file);
       const res = await fetch(
         `/api/admin/candidates/${encodeURIComponent(candidateId)}/attachments`,
@@ -50,6 +56,8 @@ export function ReportAttachmentUpload({
         return;
       }
       setUploadedName(data.attachment?.filename || file.name);
+      // 刷新服务端组件 (报告详情页的「报告附件」列表会立即出现刚上传的文件)
+      router.refresh();
     } catch (e: any) {
       setError(e?.message || "上传失败，请检查网络后重试");
     } finally {

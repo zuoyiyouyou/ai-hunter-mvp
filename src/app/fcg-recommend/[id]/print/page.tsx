@@ -78,6 +78,30 @@ export default async function FcgReportPrintPage(props: {
 
   if (!report) notFound();
 
+  // 2026-12-29: 手动上传的已有推荐报告没有 7 段结构, 打印页改为提示回详情页下载附件
+  if (report.source === "manual") {
+    return (
+      <div className="ai-report">
+        <style>{PRINT_STYLE}</style>
+        <div className="ai-stack">
+          <Card>
+            <CardHeader title={report.title} />
+            <CardBody>
+              <div className="fcgp-para">
+                本报告为手动上传的已有推荐报告附件，没有 AI 生成的 7 段结构；请回报告详情页下载查看附件原文。
+              </div>
+              <div className="ai-foot">
+                <Link href={`/fcg-recommend/${report.id}`} className="ai-link">
+                  返回报告详情
+                </Link>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   const sections = parseSections(report.sections);
   if (!sections) {
     return (

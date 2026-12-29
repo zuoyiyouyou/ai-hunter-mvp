@@ -108,6 +108,19 @@ export const RECOMMENDATION_LABELS: Record<FcgRecommendation, string> = {
   not_recommend: "不推荐",
 };
 
+// 2026-12-29: 报告来源 —— AI 生成 / 手动上传做好的推荐报告附件
+export const REPORT_SOURCE_AI = "ai";
+export const REPORT_SOURCE_MANUAL = "manual";
+export type ReportSource = typeof REPORT_SOURCE_AI | typeof REPORT_SOURCE_MANUAL;
+
+export const REPORT_SOURCE_LABELS: Record<string, string> = {
+  ai: "AI 生成",
+  manual: "手动上传",
+};
+
+/** 手动上传的报告在 recommendation 列的占位值 (不参与 AI 推荐结论展示/统计) */
+export const MANUAL_RECOMMENDATION = "manual";
+
 export interface FcgGenerateInput {
   candidateId: string;
   projectId?: string;

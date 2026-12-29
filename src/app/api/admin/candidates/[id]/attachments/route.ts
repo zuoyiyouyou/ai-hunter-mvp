@@ -139,6 +139,27 @@ export async function POST(req: NextRequest, props: RouteParams) {
 
   const notes = (formData.get("notes") || "").toString().trim().slice(0, 500) || null;
 
+  // 2026-12-29: 可选 reportId — 从推荐报告详情页上传时关联到该报告 (手动上传的已有报告附件也走这里)
+  const reportIdRaw = formData.get("reportId");
+  const reportId = typeof reportIdRaw === "string" && reportIdRaw.trim() ? reportIdRaw.trim() : null;
+  if (reportId) {
+    const rep = await prisma.fcgRecommendReport
+      .findUnique({ where: { id: reportId }, select: { id: true, candidateId: true } })
+      .catch(() => null);
+    if (!rep) {
+      return NextResponse.json(
+        { ok: false, error: "report_not_found", message: `报告 ${reportId} 不存在` },
+        { status: 404 },
+      );
+    }
+    if (rep.candidateId !== candidate.id) {
+      return NextResponse.json(
+        { ok: false, error: "report_candidate_mismatch", message: "该报告不属于此候选人" },
+        { status: 400 },
+      );
+    }
+  }
+
   // 1. 写存储
   const storage = getStorage();
   const buf = Buffer.from(await blob.arrayBuffer());
@@ -159,6 +180,7 @@ export async function POST(req: NextRequest, props: RouteParams) {
         mimeType: blob.type || null,
         uploadedById: (user as any)?.id || null,
         notes,
+        reportId,
       },
     });
   } catch (e: any) {
@@ -177,6 +199,7 @@ export async function POST(req: NextRequest, props: RouteParams) {
       sizeBytes: created.sizeBytes,
       mimeType: created.mimeType,
       notes: created.notes,
+      reportId: created.reportId,
       uploadedById: created.uploadedById,
       uploadedAt: created.uploadedAt,
       downloadUrl: `/api/admin/candidates/${candidate.id}/attachments/${created.id}/download`,

@@ -642,11 +642,17 @@ model CandidateAttachment {
   uploadedById String?
   notes        String?
 
+  // 2026-12-29: 关联的推荐报告 (手动上传的已有推荐报告 / 从报告详情页补传的附件);
+  //   其它入口 (候选人附件区) 上传的为空。
+  reportId String?
+  report   FcgRecommendReport? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
   uploadedAt DateTime @default(now())
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@index([candidateId])
   @@index([candidateId, type])
+  @@index([reportId])
 }
 
 // =========================================================
@@ -908,6 +914,12 @@ model FcgRecommendReport {
   // 6. projects:         Array<{name, period, role, description}>
   // 7. aiRecommendation: {strengths, concerns, overallScore, matchScore, recommendation, confidence, keyPoints}
   sections String // JSON 序列化 7 段内容 (≤ 50KB)
+
+  // 2026-12-29: 报告来源 — "ai" = AI 生成 (默认, 7 段结构);
+  //   "manual" = 手动上传做好的推荐报告附件 (不调 LLM, sections 存 "{}" 占位,
+  //   overallScore / matchScore / confidence 为 null, recommendation 固定 "manual", 附件挂 attachments)。
+  source String @default("ai")
+  attachments CandidateAttachment[]
 
   // AI 评估独立字段 (便于索引 + 排序 + 看板)
   overallScore   Int? // 0-100 综合评分

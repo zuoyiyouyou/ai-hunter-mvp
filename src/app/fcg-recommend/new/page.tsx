@@ -1,15 +1,17 @@
-// AI Hunter · P1-2 AI 推荐报告 新建页
+// AI Hunter · P1-2 推荐报告 新建页
 //
 // 路径: /fcg-recommend/new
-// 实战: client component, 调 /api/fcg-recommend POST
+// 实战: client component, 两种方式二选一:
+//   - AI 自动生成 → POST /api/fcg-recommend (7 段结构, 60-120s)
+//   - 上传已有推荐报告 → POST /api/fcg-recommend/upload (multipart, 关联候选人附件)
 // 设计: 设计系统 v2 —— PageHeader + Card + Input/Select/Button
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { PageHeader, Card, CardBody, Input, Select, Button, Banner } from "@/components/ds";
+import { PageHeader, Card, CardBody, Input, Select, Button, Banner, Tabs } from "@/components/ds";
 
 const SAMPLE_RESUME = `张三
 手机: 138****0000
@@ -22,6 +24,15 @@ const SAMPLE_RESUME = `张三
 2023-至今 蚂蚁集团 技术专家
 技能: Go, Python, Kubernetes, MySQL, Redis, 微服务架构
 项目: 抖音电商后端架构重构, 蚂蚁链智能合约平台`;
+
+const MAX_UPLOAD_FILES = 5;
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+}
 
 export default function NewFcgReportPage() {
   const router = useRouter();
@@ -43,6 +54,11 @@ export default function NewFcgReportPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+
+  // 2026-12-29: 报告来源 —— AI 生成 (默认) 或直接上传做好的推荐报告附件
+  const [mode, setMode] = useState<"ai" | "upload">("ai");
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // 加载候选人和项目
   useEffect(() => {
@@ -131,6 +147,28 @@ export default function NewFcgReportPage() {
     }));
   }
 
+  // 选择要上传的推荐报告文件 (最多 MAX_UPLOAD_FILES 个, 同名同大小去重)
+  function handlePickFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setError(null);
+    const picked = Array.from(list);
+    setUploadFiles((prev) => {
+      const merged = [...prev];
+      for (const f of picked) {
+        if (merged.length >= MAX_UPLOAD_FILES) break;
+        if (!merged.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) {
+          merged.push(f);
+        }
+      }
+      return merged;
+    });
+  }
+
+  function handleRemoveFile(idx: number) {
+    setUploadFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  // AI 生成: 调 /api/fcg-recommend
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -166,6 +204,50 @@ export default function NewFcgReportPage() {
     }
   }
 
+  // 上传已有推荐报告: 调 /api/fcg-recommend/upload (multipart)
+  async function handleUploadSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (!form.candidateId) {
+      setError("请选择候选人");
+      return;
+    }
+    if (uploadFiles.length === 0) {
+      setError("请选择要上传的推荐报告文件 (PDF / Word 等)");
+      return;
+    }
+    const tooLarge = uploadFiles.find((f) => f.size > MAX_UPLOAD_BYTES);
+    if (tooLarge) {
+      setError(`文件「${tooLarge.name}」超过 20MB 上限`);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const fd = new FormData();
+      fd.append("candidateId", form.candidateId);
+      if (form.projectId) fd.append("projectId", form.projectId);
+      if (form.clientName.trim()) fd.append("clientName", form.clientName.trim());
+      if (form.jobTitle.trim()) fd.append("jobTitle", form.jobTitle.trim());
+      for (const f of uploadFiles) fd.append("file", f);
+
+      const res = await fetch("/api/fcg-recommend/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        body: fd,
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j?.ok) {
+        throw new Error(j?.message || j?.error || `HTTP ${res.status}`);
+      }
+      router.push(`/fcg-recommend/${j.reportId}`);
+    } catch (e: any) {
+      setError(e.message || "上传失败");
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="ai-page fcgn-page" >
       <PageHeader
@@ -174,24 +256,45 @@ export default function NewFcgReportPage() {
             返回报告列表
           </Link>
         }
-        title="新建 AI 推荐报告"
-        description="按 ATS 标准 7 段结构生成, 约 60-120 秒"
+        title="新建推荐报告"
+        description="AI 自动生成（ATS 标准 7 段结构，约 60-120 秒），或直接上传做好的推荐报告附件"
       />
 
-      <form onSubmit={handleSubmit}>
+      <Tabs
+        className="fcgn-mode-tabs"
+        active={mode}
+        items={[
+          { key: "ai", label: "AI 自动生成" },
+          { key: "upload", label: "上传已有推荐报告" },
+        ]}
+        render={(item) => (
+          <button
+            type="button"
+            className="fcgn-mode-tab"
+            onClick={() => {
+              setMode(item.key as "ai" | "upload");
+              setError(null);
+            }}
+          >
+            {item.label}
+          </button>
+        )}
+      />
+
+      <form onSubmit={mode === "ai" ? handleSubmit : handleUploadSubmit}>
         <Card>
           <CardBody>
             <div className="ai-stack ai-stack--tight">
               {/* 客户 + 岗位 */}
               <div className="ai-grid ai-grid--2">
                 <Input
-                  label="客户名 *"
+                  label={mode === "ai" ? "客户名 *" : "客户名（可选）"}
                   placeholder="字节跳动 / 蚂蚁集团 / 通用客户"
                   value={form.clientName}
                   onChange={(e) => setForm({ ...form, clientName: e.target.value })}
                 />
                 <Input
-                  label="推荐岗位 *"
+                  label={mode === "ai" ? "推荐岗位 *" : "推荐岗位（可选）"}
                   placeholder="高级后端工程师"
                   value={form.jobTitle}
                   onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
@@ -225,51 +328,107 @@ export default function NewFcgReportPage() {
                 />
               </div>
 
-              {/* 简历文本 */}
-              <div>
-                <div className="ai-row ai-row--between fcgn-resume-head" >
-                  <span className="fcgn-field-label">
-                    简历文本 <span className="fcgn-required">*</span> (≤ 10000 字符)
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setForm({ ...form, rawResumeText: SAMPLE_RESUME })}
-                  >
-                    用示例
-                  </Button>
-                </div>
-                <textarea
-                  className="ds-field__control fcgn-resume-input"
-                  value={form.rawResumeText}
-                  onChange={(e) => setForm({ ...form, rawResumeText: e.target.value })}
-                  rows={10}
-                  placeholder="候选人简历全文 (选候选人会自动填, 也可手动粘贴)"
-                  
-                />
-                <div className="ai-sub fcgn-counter" >
-                  {form.rawResumeText.length} / 10000
-                </div>
-              </div>
+              {mode === "ai" ? (
+                <>
+                  {/* 简历文本 */}
+                  <div>
+                    <div className="ai-row ai-row--between fcgn-resume-head" >
+                      <span className="fcgn-field-label">
+                        简历文本 <span className="fcgn-required">*</span> (≤ 10000 字符)
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setForm({ ...form, rawResumeText: SAMPLE_RESUME })}
+                      >
+                        用示例
+                      </Button>
+                    </div>
+                    <textarea
+                      className="ds-field__control fcgn-resume-input"
+                      value={form.rawResumeText}
+                      onChange={(e) => setForm({ ...form, rawResumeText: e.target.value })}
+                      rows={10}
+                      placeholder="候选人简历全文 (选候选人会自动填, 也可手动粘贴)"
 
-              {/* 项目背景 (可选) */}
-              <div>
-                <div className="fcgn-label-block">
-                  补充说明 (可选 · 关联项目会自动带入该项目的职位分析与 JD, 无需手填)
-                </div>
-                <textarea
-                  className="ds-field__control fcgn-context-input"
-                  value={form.projectContext}
-                  onChange={(e) => setForm({ ...form, projectContext: e.target.value })}
-                  rows={3}
-                  placeholder="只在需要额外补充时填写, 例如: 客户偏好 / 本次推荐的特别说明"
-                  
-                />
-              </div>
+                    />
+                    <div className="ai-sub fcgn-counter" >
+                      {form.rawResumeText.length} / 10000
+                    </div>
+                  </div>
+
+                  {/* 项目背景 (可选) */}
+                  <div>
+                    <div className="fcgn-label-block">
+                      补充说明 (可选 · 关联项目会自动带入该项目的职位分析与 JD, 无需手填)
+                    </div>
+                    <textarea
+                      className="ds-field__control fcgn-context-input"
+                      value={form.projectContext}
+                      onChange={(e) => setForm({ ...form, projectContext: e.target.value })}
+                      rows={3}
+                      placeholder="只在需要额外补充时填写, 例如: 客户偏好 / 本次推荐的特别说明"
+
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* 上传已做好的推荐报告 (PDF / Word / 图片等) */}
+                  <div>
+                    <div className="fcgn-label-block">
+                      推荐报告附件 <span className="fcgn-required">*</span> (PDF / Word / 图片等，单个 ≤ 20MB，最多 {MAX_UPLOAD_FILES} 个)
+                    </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      aria-label="选择推荐报告附件文件"
+                      accept=".pdf,.doc,.docx,.md,.txt,.png,.jpg,.jpeg"
+                      className="uim-rau-hidden"
+                      onChange={(e) => {
+                        handlePickFiles(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <div className="fcgn-upload-row">
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="md"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        {uploadFiles.length > 0 ? "继续添加文件" : "选择报告文件"}
+                      </Button>
+                      <span className="ai-sub">不调 AI；上传后直接进入报告列表，可登记推荐 / 审核 / 录客户反馈</span>
+                    </div>
+                    {uploadFiles.length > 0 ? (
+                      <ul className="fcgn-file-list">
+                        {uploadFiles.map((f, i) => (
+                          <li key={`${f.name}-${f.size}-${f.lastModified}`} className="fcgn-file-item">
+                            <span className="fcgn-file-name" title={f.name}>
+                              {f.name}
+                            </span>
+                            <span className="ai-sub">{formatBytes(f.size)}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemoveFile(i)}
+                            >
+                              移除
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </>
+              )}
 
               {error && (
-                <Banner tone="danger" title="生成失败">
+                <Banner tone="danger" title={mode === "ai" ? "生成失败" : "上传失败"}>
                   {error}
                 </Banner>
               )}
@@ -279,7 +438,13 @@ export default function NewFcgReportPage() {
                   取消
                 </Link>
                 <Button type="submit" variant="primary" disabled={loading}>
-                  {loading ? "AI 生成中 (60-120s)..." : "生成报告"}
+                  {loading
+                    ? mode === "ai"
+                      ? "AI 生成中 (60-120s)..."
+                      : "上传中..."
+                    : mode === "ai"
+                      ? "生成报告"
+                      : "上传并创建报告"}
                 </Button>
               </div>
             </div>

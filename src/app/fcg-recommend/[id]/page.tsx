@@ -62,6 +62,12 @@ function probTone(p: number): "ok" | "info" | "warn" | "danger" {
   return p >= 0.7 ? "ok" : p >= 0.4 ? "info" : p >= 0.2 ? "warn" : "danger";
 }
 
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
 export default async function FcgReportDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   let me;
@@ -129,6 +135,236 @@ export default async function FcgReportDetailPage(props: { params: Promise<{ id:
     }
   } catch { /* 查 redact 失败不阻塞, 非阻塞 */ }
 
+  // 审核 / 反馈: 有推荐记录才有按钮; 权限口径与推荐汇总页一致
+  const linkedReviewStatus = linkedRec ? normalizeReviewStatus(linkedRec.reviewStatus) : null;
+  const linkedCanReview = linkedRec
+    ? await canReviewRecommendation(linkedRec, report.project ?? { id: report.projectId }, me.id)
+    : false;
+  const linkedCanResubmit = !!(
+    linkedRec &&
+    linkedReviewStatus === "rejected" &&
+    linkedRec.sentById === me.id
+  );
+  const linkedLastFeedback = linkedRec?.feedbacks?.[0] ?? null;
+
+  // 关联项目职位未通过审核时, 用 Banner 替代下一步动作, 禁止登记推荐/加入项目/约面试
+  const projectReviewBanner =
+    report.projectId && projectReviewStatus !== "approved" ? (
+      <Banner
+        tone={projectReviewStatus === "pending" ? "warn" : "danger"}
+        icon={<Icon name="alert" size={16} />}
+      >
+        {projectReviewStatus === "pending"
+          ? "关联项目职位待审核，审核通过后才能登记推荐、加入项目或约面试"
+          : "关联项目职位已驳回，需项目创建者修改并重新提交审核通过后才能继续"}
+      </Banner>
+    ) : null;
+
+  // 2026-12-14 (维护者): 「推荐报告做好后下一步动作的按钮没看到」。
+  //   报告页原先只有「导出 md / 导出 txt」—— 报告看完就断了, 没有任何推进动作。
+  //   这里把三条现成链路接上 (都不需要新端点):
+  //     登记推荐 → POST /api/recommendations → 进「推荐汇总」并通知项目负责人
+  //     约面试   → /interview/new?candidateId=&projectId=
+  //     加入项目 → POST /api/projects/[id]/candidates
+  //   无关联项目时 (通用推荐模式) 只保留「约面试」, 见组件内降级逻辑。
+  //   关联项目职位待审核/已驳回时不渲染, 由上方 Banner 替代。
+  const nextActionsNode =
+    (!report.projectId || projectReviewStatus === "approved") ? (
+      <ReportNextActions
+        reportId={report.id}
+        candidateId={report.candidateId}
+        candidateName={report.candidate?.name ?? undefined}
+        projectId={report.projectId ?? null}
+        projectTitle={report.project?.title ?? null}
+        initialRegistered={isActiveRecommendationStatus(linkedRec?.status)}
+      />
+    ) : null;
+
+  // 2026-12-19 (维护者): 「推荐报告的审核, 以及反馈环节还是要加上按钮的」。
+  //   原先报告页只有「登记推荐」, 审核 / 录反馈必须切到「推荐汇总」tab 才点得到;
+  //   现在报告页直接挂上两个现成组件 (RecommendationReview / RecommendationFeedback),
+  //   服务端先按 reportUrl 找回对应的推荐记录。
+  const reviewNode = linkedRec ? (
+    <Card>
+      <CardHeader
+        title="推荐审核与客户反馈"
+        description="审核通过才计入推荐报告绩效 · 客户反馈会同步到推荐汇总"
+      />
+      <CardBody>
+        <div className="fcg-review-row"
+        >
+          <div>
+            <span className="ai-cell-sub">推荐审核 </span>
+            <Tag tone={reviewStatusTone(linkedReviewStatus)}>
+              {reviewStatusLabel(linkedReviewStatus)}
+            </Tag>
+          </div>
+          <div>
+            <span className="ai-cell-sub">客户反馈 </span>
+            {linkedLastFeedback ? (
+              <span className="ai-cell-title">
+                {FEEDBACK_RESULT_LABEL[linkedLastFeedback.result] ?? linkedLastFeedback.result}
+                {linkedLastFeedback.rejectReason
+                  ? ` (${REJECT_REASON_LABEL[linkedLastFeedback.rejectReason] ?? linkedLastFeedback.rejectReason})`
+                  : ""}
+              </span>
+            ) : (
+              <span className="ai-cell-muted">尚未录入</span>
+            )}
+          </div>
+          <div className="fcg-review-actions"
+          >
+            <RecommendationReview
+              recommendationId={linkedRec.id}
+              candidateName={report.candidate?.name ?? "候选人"}
+              projectTitle={report.project?.title ?? ""}
+              reviewStatus={linkedReviewStatus ?? "pending"}
+              canReview={linkedCanReview}
+              canResubmit={linkedCanResubmit}
+              reviewNote={linkedRec.reviewNote ?? null}
+            />
+            <RecommendationFeedback
+              recommendationId={linkedRec.id}
+              candidateName={report.candidate?.name ?? "候选人"}
+              projectTitle={report.project?.title ?? ""}
+              status={linkedRec.status}
+            />
+          </div>
+        </div>
+        {linkedRec.reviewNote ? (
+          <div className="ai-cell-sub fcg-review-note" >
+            审核意见：{linkedRec.reviewNote}
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
+  ) : report.projectId && projectReviewStatus === "approved" ? (
+    <div className="ai-cell-sub">
+      尚未登记推荐：点上方「登记推荐」后，这里会出现审核与录入客户反馈的按钮。
+    </div>
+  ) : null;
+
+  // 2026-12-29: 手动上传的已有推荐报告 (source="manual") —— 不展示 AI 7 段 / 评分,
+  //   展示上传的报告附件 (可直接下载), 并保留同样的「下一步 / 审核反馈」流程。
+  if (report.source === "manual") {
+    const attachments = await prisma.candidateAttachment.findMany({
+      where: { reportId: report.id },
+      orderBy: { uploadedAt: "desc" },
+    });
+    return (
+      <div className="ai-report">
+        <PageHeader
+          breadcrumb={
+            <Link href="/fcg-recommend" className="ai-link">
+              返回报告列表
+            </Link>
+          }
+          title={
+            <span className="fcg-title-row">
+              {report.title}
+              <Tag tone="neutral">手动上传</Tag>
+            </span>
+          }
+          description={
+            <div className="ai-report__meta">
+              {report.clientName ? (
+                <span>
+                  客户 <b>{report.clientName}</b>
+                </span>
+              ) : null}
+              {report.jobTitle ? (
+                <span>
+                  岗位 <b>{report.jobTitle}</b>
+                </span>
+              ) : null}
+              {report.candidate && (
+                <span>
+                  候选人{" "}
+                  <b>
+                    {report.candidate.name}
+                    {report.candidate.currentCompany ? ` (${report.candidate.currentCompany})` : ""}
+                  </b>
+                </span>
+              )}
+              {report.project && (
+                <span>
+                  项目 <b>{report.project.title}</b>
+                </span>
+              )}
+            </div>
+          }
+        />
+
+        <div className="ai-stack">
+          {projectReviewBanner}
+          {nextActionsNode}
+          {reviewNode}
+
+          <Card>
+            <CardHeader
+              title={`报告附件 (${attachments.length})`}
+              description="本报告为手动上传的已有推荐报告，点击文件名或「下载」查看原文"
+            />
+            <CardBody>
+              {attachments.length === 0 ? (
+                <div className="ai-cell-muted">暂无附件，可在下方重新上传。</div>
+              ) : (
+                <DataTable
+                  flush
+                  minWidth={520}
+                  head={
+                    <>
+                      <th>文件名</th>
+                      <th>大小</th>
+                      <th>上传时间</th>
+                      <th>操作</th>
+                    </>
+                  }
+                >
+                  {attachments.map((att: any) => {
+                    const href = `/api/admin/candidates/${encodeURIComponent(report.candidateId)}/attachments/${encodeURIComponent(att.id)}/download`;
+                    return (
+                      <tr key={att.id}>
+                        <td data-label="文件名">
+                          <a href={href} className="ai-link">
+                            {att.filename}
+                          </a>
+                        </td>
+                        <td data-label="大小" className="ai-cell-sub">
+                          {formatSize(att.sizeBytes)}
+                        </td>
+                        <td data-label="上传时间" className="ai-cell-sub">
+                          {new Date(att.uploadedAt).toLocaleString("zh-CN", { hour12: false })}
+                        </td>
+                        <td data-label="操作">
+                          <a href={href} className="ai-link">
+                            下载
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DataTable>
+              )}
+            </CardBody>
+          </Card>
+
+          {/* 手动报告也可以补传 / 重传附件 (关联 reportId, 上传后刷新列表) */}
+          <ReportAttachmentUpload
+            candidateId={report.candidateId}
+            candidateName={report.candidate?.name ?? null}
+            reportId={report.id}
+          />
+
+          <div className="ai-foot">
+            报告编号: <span className="ai-code">{report.id}</span> · 上传时间:{" "}
+            {new Date(report.createdAt).toLocaleString("zh-CN", { hour12: false })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const sections = parseSections(report.sections);
   if (!sections) {
     return (
@@ -161,18 +397,6 @@ export default async function FcgReportDetailPage(props: { params: Promise<{ id:
   const canEdit =
     report.createdById === me.id ||
     ["admin", "boss", "leader"].includes(me.role || "");
-
-  // 审核 / 反馈: 有推荐记录才有按钮; 权限口径与推荐汇总页一致
-  const linkedReviewStatus = linkedRec ? normalizeReviewStatus(linkedRec.reviewStatus) : null;
-  const linkedCanReview = linkedRec
-    ? await canReviewRecommendation(linkedRec, report.project ?? { id: report.projectId }, me.id)
-    : false;
-  const linkedCanResubmit = !!(
-    linkedRec &&
-    linkedReviewStatus === "rejected" &&
-    linkedRec.sentById === me.id
-  );
-  const linkedLastFeedback = linkedRec?.feedbacks?.[0] ?? null;
 
   return (
     <div className="ai-report">
@@ -227,108 +451,18 @@ export default async function FcgReportDetailPage(props: { params: Promise<{ id:
           />
         ) : null}
 
-        {/* 关联项目职位未通过审核时, 用 Banner 替代下一步动作, 禁止登记推荐/加入项目/约面试 */}
-        {report.projectId && projectReviewStatus !== "approved" && (
-          <Banner
-            tone={projectReviewStatus === "pending" ? "warn" : "danger"}
-            icon={<Icon name="alert" size={16} />}
-          >
-            {projectReviewStatus === "pending"
-              ? "关联项目职位待审核，审核通过后才能登记推荐、加入项目或约面试"
-              : "关联项目职位已驳回，需项目创建者修改并重新提交审核通过后才能继续"}
-          </Banner>
-        )}
+        {projectReviewBanner}
 
-        {/* 2026-12-14 (维护者): 「推荐报告做好后下一步动作的按钮没看到」。
-            报告页原先只有「导出 md / 导出 txt」—— 报告看完就断了, 没有任何推进动作。
-            实测: 生产上报告 1 份、Recommendation(反馈闭环) 0 条,
-            也就是说报告发出去之后从来没进过反馈闭环。
-            这里把三条现成链路接上 (都不需要新端点):
-              登记推荐 → POST /api/recommendations → 进「推荐汇总」并通知项目负责人
-              约面试   → /interview/new?candidateId=&projectId=
-              加入项目 → POST /api/projects/[id]/candidates
-            无关联项目时 (通用推荐模式) 只保留「约面试」, 见组件内降级逻辑。
-            关联项目职位待审核/已驳回时不渲染, 由上方 Banner 替代。 */}
-        {(!report.projectId || projectReviewStatus === "approved") ? (
-          <ReportNextActions
-            reportId={report.id}
-            candidateId={report.candidateId}
-            candidateName={report.candidate?.name ?? undefined}
-            projectId={report.projectId ?? null}
-            projectTitle={report.project?.title ?? null}
-            initialRegistered={isActiveRecommendationStatus(linkedRec?.status)}
-          />
-        ) : null}
+        {nextActionsNode}
 
-        {/* 2026-12-19 (维护者): 「推荐报告的审核, 以及反馈环节还是要加上按钮的」。
-            原先报告页只有「登记推荐」, 审核 / 录反馈必须切到「推荐汇总」tab 才点得到;
-            现在报告页直接挂上两个现成组件 (RecommendationReview / RecommendationFeedback),
-            服务端先按 reportUrl 找回对应的推荐记录。 */}
-        {linkedRec ? (
-          <Card>
-            <CardHeader
-              title="推荐审核与客户反馈"
-              description="审核通过才计入推荐报告绩效 · 客户反馈会同步到推荐汇总"
-            />
-            <CardBody>
-              <div className="fcg-review-row"
-              >
-                <div>
-                  <span className="ai-cell-sub">推荐审核 </span>
-                  <Tag tone={reviewStatusTone(linkedReviewStatus)}>
-                    {reviewStatusLabel(linkedReviewStatus)}
-                  </Tag>
-                </div>
-                <div>
-                  <span className="ai-cell-sub">客户反馈 </span>
-                  {linkedLastFeedback ? (
-                    <span className="ai-cell-title">
-                      {FEEDBACK_RESULT_LABEL[linkedLastFeedback.result] ?? linkedLastFeedback.result}
-                      {linkedLastFeedback.rejectReason
-                        ? ` (${REJECT_REASON_LABEL[linkedLastFeedback.rejectReason] ?? linkedLastFeedback.rejectReason})`
-                        : ""}
-                    </span>
-                  ) : (
-                    <span className="ai-cell-muted">尚未录入</span>
-                  )}
-                </div>
-                <div className="fcg-review-actions"
-                >
-                  <RecommendationReview
-                    recommendationId={linkedRec.id}
-                    candidateName={report.candidate?.name ?? "候选人"}
-                    projectTitle={report.project?.title ?? ""}
-                    reviewStatus={linkedReviewStatus ?? "pending"}
-                    canReview={linkedCanReview}
-                    canResubmit={linkedCanResubmit}
-                    reviewNote={linkedRec.reviewNote ?? null}
-                  />
-                  <RecommendationFeedback
-                    recommendationId={linkedRec.id}
-                    candidateName={report.candidate?.name ?? "候选人"}
-                    projectTitle={report.project?.title ?? ""}
-                    status={linkedRec.status}
-                  />
-                </div>
-              </div>
-              {linkedRec.reviewNote ? (
-                <div className="ai-cell-sub fcg-review-note" >
-                  审核意见：{linkedRec.reviewNote}
-                </div>
-              ) : null}
-            </CardBody>
-          </Card>
-        ) : report.projectId && projectReviewStatus === "approved" ? (
-          <div className="ai-cell-sub">
-            尚未登记推荐：点上方「登记推荐」后，这里会出现审核与录入客户反馈的按钮。
-          </div>
-        ) : null}
+        {reviewNode}
 
         {/* 推荐报告附件上传入口 (2026-12-15): 报告环节原先没有上传附件的地方,
             复用候选人附件接口, 存进 type=recommendation。 */}
         <ReportAttachmentUpload
           candidateId={report.candidateId}
           candidateName={report.candidate?.name ?? null}
+          reportId={report.id}
         />
 
         {/* 评分卡 */}

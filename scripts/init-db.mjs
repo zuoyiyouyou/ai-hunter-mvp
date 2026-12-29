@@ -164,9 +164,11 @@ const TABLES = [
     "mimeType" TEXT,
     "uploadedById" TEXT,
     "notes" TEXT,
+    "reportId" TEXT,
     "uploadedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "CandidateAttachment_candidateId_fkey" FOREIGN KEY ("candidateId") REFERENCES "Candidate" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT "CandidateAttachment_candidateId_fkey" FOREIGN KEY ("candidateId") REFERENCES "Candidate" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "CandidateAttachment_reportId_fkey" FOREIGN KEY ("reportId") REFERENCES "FcgRecommendReport" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 )`,
   `CREATE TABLE IF NOT EXISTS "CandidateFavoriteFolder" (
     "id" TEXT NOT NULL PRIMARY KEY,
@@ -486,6 +488,7 @@ const TABLES = [
     "jobTitle" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "sections" TEXT NOT NULL,
+    "source" TEXT NOT NULL DEFAULT 'ai',
     "overallScore" INTEGER,
     "matchScore" INTEGER,
     "recommendation" TEXT NOT NULL,
@@ -1321,6 +1324,7 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS "Candidate_workspaceId_idx" ON "Candidate"("workspaceId")`,
   `CREATE INDEX IF NOT EXISTS "CandidateAttachment_candidateId_idx" ON "CandidateAttachment"("candidateId")`,
   `CREATE INDEX IF NOT EXISTS "CandidateAttachment_candidateId_type_idx" ON "CandidateAttachment"("candidateId", "type")`,
+  `CREATE INDEX IF NOT EXISTS "CandidateAttachment_reportId_idx" ON "CandidateAttachment"("reportId")`,
   `CREATE INDEX IF NOT EXISTS "CandidateFavoriteFolder_parentId_idx" ON "CandidateFavoriteFolder"("parentId")`,
   `CREATE INDEX IF NOT EXISTS "CandidateFavoriteFolder_workspaceId_ownerId_idx" ON "CandidateFavoriteFolder"("workspaceId", "ownerId")`,
   `CREATE INDEX IF NOT EXISTS "CandidateFavoriteItem_candidateId_idx" ON "CandidateFavoriteItem"("candidateId")`,
