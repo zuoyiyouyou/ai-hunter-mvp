@@ -21,8 +21,8 @@ import {
   normalizePipelineStage,
 } from "@/lib/pipeline-stages";
 import { CandidateActionMenu } from "@/components/CandidateActionMenu";
-// 2026-12-29 品聘借鉴: 鼠标悬浮姓名 → 候选人详情预览卡
-import { CandidateHoverCard } from "@/components/CandidateHoverCard";
+// 2026-12-29 品聘借鉴: 鼠标悬浮姓名 → 右侧滑出候选人详情面板
+import { CandidatePreviewPanel } from "@/components/CandidatePreviewPanel";
 
 export interface ProjectCandidateItem {
   id: string;
@@ -212,14 +212,14 @@ export function ProjectCandidateTable({ projectId, projectTitle, items, onChange
           return (
           <tr key={pc.id}>
             <td data-label="姓名">
-              <CandidateHoverCard candidateId={pc.candidateId} name={pc.candidate?.name || undefined}>
+              <CandidatePreviewPanel candidateId={pc.candidateId} name={pc.candidate?.name || undefined}>
                 <Link
                   href={`/advisor/candidates/${encodeURIComponent(pc.candidateId)}`}
                   className="adv-link"
                 >
                   {pc.candidate?.name || pc.candidateId}
                 </Link>
-              </CandidateHoverCard>
+              </CandidatePreviewPanel>
               {pc.candidate?.status && (
                 <div className="adv-sub">
                   <Tag tone={statusInfo?.tone || "neutral"} size="sm">

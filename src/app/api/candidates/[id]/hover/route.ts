@@ -1,12 +1,12 @@
 // AI Hunter · 候选人悬浮预览 API (2026-12-29, 品聘借鉴)
 //
 // GET /api/candidates/[id]/hover
-//   → 候选人列表鼠标悬浮在姓名上时弹出的「候选人详情预览」数据 (精简字段, 不含简历原文)
+//   → 鼠标悬浮候选人姓名时右侧滑出详情面板用的数据 (精简, 不含简历原文)
 //
 // 与 GET /api/candidates/[id] 的区别:
 //   - 那个接口给 /fcg-recommend/new 预填简历原文用 (返回 rawResumeText)
-//   - 本接口给悬停卡片用: 基本信息 + 当前职位/薪资 + 教育 + 最近 2 段工作经历 +
-//     参与的项目/阶段 + 最近联系时间 + 拥有者, 不返回简历原文 (体量小, 悬停即取)
+//   - 本接口给滑出面板用: 基本信息 + 当前职位/薪资 + 教育 + 工作经历 (4 段) +
+//     参与项目 (5 个) + 最近沟通 (5 条) + 拥有者; 不返回简历原文 (体量小, 悬停即取)
 //
 // 鉴权: 登录用户; 与详情页同一隐私口径: admin/finance 看全部, 其余按 getScopedUserIds
 //   (ownerId 范围), 范围外一律 404 (不泄漏存在性)。
@@ -15,7 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser, authErrorResponse, getScopedUserIds } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { parseStringList } from "@/lib/ingest-fields";
-import { PROJECT_STAGE_LABEL, labelOf } from "@/lib/labels";
+import { PROJECT_STAGE_LABEL, COMM_TYPE_LABEL, CANDIDATE_STATUS_LABEL, labelOf } from "@/lib/labels";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,12 +77,12 @@ export async function GET(req: NextRequest, props: RouteParams) {
         },
         workExperiencesV2: {
           orderBy: [{ order: "asc" }],
-          take: 2,
+          take: 4,
           select: { company: true, position: true, startDate: true, endDate: true, isCurrent: true },
         },
         projects: {
           orderBy: [{ updatedAt: "desc" }],
-          take: 3,
+          take: 5,
           select: {
             stage: true,
             outcome: true,
@@ -91,8 +91,8 @@ export async function GET(req: NextRequest, props: RouteParams) {
         },
         communications: {
           orderBy: { occurredAt: "desc" },
-          take: 1,
-          select: { occurredAt: true, type: true },
+          take: 5,
+          select: { type: true, subject: true, content: true, occurredAt: true },
         },
         _count: { select: { communications: true, fcgRecommendReports: true } },
       },
@@ -106,7 +106,8 @@ export async function GET(req: NextRequest, props: RouteParams) {
     }
 
     const edu = c.educations?.[0] || null;
-    const lastComm = c.communications?.[0]?.occurredAt || null;
+    const comms = c.communications || [];
+    const lastComm = comms[0]?.occurredAt || null;
 
     return NextResponse.json({
       ok: true,
@@ -125,9 +126,10 @@ export async function GET(req: NextRequest, props: RouteParams) {
         expectedSalary: c.expectedSalary ?? null,
         totalWorkYears: c.totalWorkYears ?? null,
         status: c.status || null,
+        statusLabel: c.status ? labelOf(CANDIDATE_STATUS_LABEL, c.status) : null,
         candidateType: c.candidateType || null,
         tags: parseStringList(c.tags),
-        skills: parseStringList(c.skills).slice(0, 8),
+        skills: parseStringList(c.skills).slice(0, 10),
         ownerName: c.owner?.name || null,
         education: edu
           ? { school: edu.school || "", major: edu.major || "", degree: edu.degree || "", schoolTier: edu.schoolTier || "" }
@@ -144,6 +146,13 @@ export async function GET(req: NextRequest, props: RouteParams) {
           clientName: p.project?.client?.name || "",
           stage: p.stage || "",
           stageLabel: labelOf(PROJECT_STAGE_LABEL, p.stage || ""),
+        })),
+        communications: comms.map((m: any) => ({
+          type: m.type || "",
+          typeLabel: labelOf(COMM_TYPE_LABEL, m.type || ""),
+          subject: (m.subject || "").slice(0, 80),
+          snippet: (m.content || "").replace(/\s+/g, " ").trim().slice(0, 120),
+          occurredAt: m.occurredAt ? new Date(m.occurredAt).toISOString() : null,
         })),
         lastContact: lastComm ? new Date(lastComm).toISOString() : null,
         commCount: c._count?.communications ?? 0,

@@ -33,8 +33,8 @@ import { matchesCandidateQuery } from "@/lib/candidate-search-syntax";
 // 2026-12-14 (维护者): 列表页补「加入项目」操作列
 import { AddToProjectButton } from "@/components/AddToProjectButton";
 import { BatchAddToProjectButton } from "@/components/BatchAddToProjectButton";
-// 2026-12-29 品聘借鉴: 鼠标悬浮到候选人姓名 → 自动浮出详情预览卡 (不用点击)
-import { CandidateHoverCard } from "@/components/CandidateHoverCard";
+// 2026-12-29 品聘借鉴: 鼠标悬浮到候选人姓名 → 右侧滑出候选人详情面板 (不用点击)
+import { CandidatePreviewPanel } from "@/components/CandidatePreviewPanel";
 
 interface Candidate {
   id: string;
@@ -1085,9 +1085,9 @@ export default function CandidatesFilter({ candidates, currentUserId, folders: f
                           aria-label={c.favorite ? "取消收藏" : "收藏"}
                         ><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
                         <Icon name="clipboard" size={14} className="v750-icon-btn" />
-                        <CandidateHoverCard candidateId={c.id} name={c.name}>
+                        <CandidatePreviewPanel candidateId={c.id} name={c.name}>
                           <a href={`/advisor/candidates/${c.id}`} className="v750-name-link">{c.name}</a>
-                        </CandidateHoverCard>
+                        </CandidatePreviewPanel>
                       </td>
                       <td data-label="公司" className="pg-cell-ellipsis" title={c.currentCompany || ""}>
                         {c.currentCompany || "—"}

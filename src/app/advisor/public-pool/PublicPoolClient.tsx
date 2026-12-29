@@ -23,8 +23,8 @@ import {
 import { Icon } from "@/components/ui/Icon";
 // 2026-12-14: 「加入项目」改用共用组件 (与候选人列表页 / 详情页同一套)
 import { AddToProjectButton } from "@/components/AddToProjectButton";
-// 2026-12-29 品聘借鉴: 鼠标悬浮姓名 → 候选人详情预览卡
-import { CandidateHoverCard } from "@/components/CandidateHoverCard";
+// 2026-12-29 品聘借鉴: 鼠标悬浮姓名 → 右侧滑出候选人详情面板
+import { CandidatePreviewPanel } from "@/components/CandidatePreviewPanel";
 import { ROLE_LABEL, labelOf } from "@/lib/labels";
 
 interface User {
@@ -503,11 +503,11 @@ export function PublicPoolClient({ me, initialData }: Props) {
               {candidates.map((c) => (
                 <tr key={c.id}>
                   <td data-label="姓名">
-                    <CandidateHoverCard candidateId={c.id} name={c.name}>
+                    <CandidatePreviewPanel candidateId={c.id} name={c.name}>
                       <Link href={`/advisor/candidates/${c.id}`} className="adv-link">
                         {c.name}
                       </Link>
-                    </CandidateHoverCard>
+                    </CandidatePreviewPanel>
                     {c.claimed && (
                       <Tag tone="accent" size="sm">
                         已认领
