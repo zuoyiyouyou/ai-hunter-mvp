@@ -11,7 +11,7 @@
 <p align="center">
   <a href="./LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4B67B4?style=flat-square"></a>
   <a href="./NOTICE.md"><img alt="Dual License" src="https://img.shields.io/badge/license-AGPL--3.0%20%7C%20Commercial-4B67B4?style=flat-square"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.8.94.0-4B67B4?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.8.95.0-4B67B4?style=flat-square">
   <img alt="MCP tools" src="https://img.shields.io/badge/MCP-20%20tools-4B67B4?style=flat-square">
   <img alt="macOS local" src="https://img.shields.io/badge/macOS-11%2B%20arm64-4B67B4?style=flat-square">
   <a href="https://nextjs.org"><img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-000?style=flat-square&logo=nextdotjs"></a>

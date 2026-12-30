@@ -13,6 +13,8 @@ import { UnifiedSearch } from "./UnifiedSearch";
 import { navForRoles } from "./nav-config";
 import { CURRENT_USER } from "@/lib/data-auth";
 import { ROLE_LABEL, labelOf } from "@/lib/labels";
+// 2026-12-30: 全局错误采集 — 供「设置 → 问题反馈」的诊断信息使用 (仅客户端)
+import { installErrorCapture } from "@/lib/client-diagnostics";
 import type { User } from "@/lib/data-types";
 import type { Role } from "@/lib/data";
 
@@ -41,6 +43,11 @@ export function AppShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   // 2026-12-11: 侧栏角标改成**真实计数** (原来写死 "28" / "3" / "3")
   const [counts, setCounts] = useState<Record<string, number>>({});
+
+  // 2026-12-30: 挂载一次全局错误采集 (window error / unhandledrejection / 失败的接口请求)
+  useEffect(() => {
+    installErrorCapture();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -105,6 +105,12 @@ const SETTINGS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/settings/custom", label: "自定义设置", enabled: false },
     ],
   },
+  {
+    group: "帮助",
+    items: [
+      { href: "/settings/feedback", label: "问题反馈", enabled: true, hint: "报告问题 · 复制诊断信息 · 去 GitHub 提 issue" },
+    ],
+  },
 ];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {

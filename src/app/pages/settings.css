@@ -1044,3 +1044,104 @@
 .st-sub.st-theme-hint {
   margin-top: 4px;
 }
+
+/* settings/feedback/page.tsx (2026-12-30 问题反馈, 参考 DS Bot) */
+.fb-what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s2);
+}
+
+.fb-textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  font-size: var(--ds-fs-4);
+}
+
+.fb-counter {
+  text-align: right;
+  color: var(--ds-text-3);
+  font-size: var(--ds-fs-3);
+}
+
+.fb-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s2);
+  flex-wrap: wrap;
+}
+
+.fb-actions--foot {
+  margin-top: var(--ds-s4);
+}
+
+.fb-tip {
+  color: var(--ds-text-3);
+  font-size: var(--ds-fs-3);
+}
+
+.fb-note {
+  margin-top: var(--ds-s3);
+  padding: var(--ds-s2) var(--ds-s3);
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-info-soft);
+  color: var(--ds-info-ink);
+  font-size: var(--ds-fs-4);
+}
+
+.fb-pre {
+  margin: var(--ds-s3) 0 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: var(--ds-s3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-r-sm);
+  background: var(--ds-surface-2);
+  color: var(--ds-text-2);
+  font: var(--ds-fs-3) / 1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fb-empty {
+  color: var(--ds-text-3);
+  font-size: var(--ds-fs-4);
+}
+
+.fb-errors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fb-entry {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-s3);
+  padding: var(--ds-s2) 0;
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.fb-entry:last-child {
+  border-bottom: none;
+}
+
+.fb-entry__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fb-entry__text {
+  color: var(--ds-text-1);
+  font-size: var(--ds-fs-4);
+  word-break: break-word;
+}
+
+.fb-entry__meta {
+  color: var(--ds-text-3);
+  font-size: var(--ds-fs-3);
+}
