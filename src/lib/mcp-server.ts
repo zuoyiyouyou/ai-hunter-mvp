@@ -220,9 +220,18 @@ function jsonResult(payload: unknown) {
  * 每次 new McpServer 后调用一次 (per-session 隔离)
  */
 function registerAllTools(server: McpServer, sessionUser?: McpSessionUser) {
+  // 2026-12-31 角色白名单: 按调用方角色只注册有权使用的工具
+  //   admin -> 全部 20 个; leader -> 14 个业务工具; 其它角色 -> 空 (端点层也会拦)
+  const allow = allowedToolNamesForRole(sessionUser?.role)
+  const tool: any = allow
+    ? (name: string, ...rest: any[]) => {
+        if (!allow.has(name)) return undefined
+        return (server.tool as any)(name, ...rest)
+      }
+    : (server.tool as any).bind(server)
 
 // ---------- D1 #1: parse_jd ----------
-server.tool(
+tool(
   "parse_jd",
   "解析 JD 文本,返回 3 合 1 结果(项目元数据 + 人才画像 + 搜索关键词) + 猎头 SOP 职位分析草稿 jobBrief。来源: AI Hunter 工具 #1 (POST /api/jd/parse) + POST /api/projects/extract-brief",
   {
@@ -294,7 +303,7 @@ server.tool(
 );
 
 // ---------- D1 #2: parse_resume ----------
-server.tool(
+tool(
   "parse_resume",
   "解析候选人简历,返回 30 字段结构化数据 (基础/职业/期望/JSON 字段/评估/原始)。来源: AI Hunter 工具 #2 (POST /api/resume/parse)",
   {
@@ -324,7 +333,7 @@ server.tool(
 );
 
 // ---------- D1 #3: check_duplicate ----------
-server.tool(
+tool(
   "check_duplicate",
   "在已驻候选人库查重(精确 name+phone / name+company / LLM 履历段三维)。来源: AI Hunter 工具 #3 (POST /api/extension/check-duplicate)",
   {
@@ -378,7 +387,7 @@ server.tool(
 );
 
 // ---------- D1 #4: recommend ----------
-server.tool(
+tool(
   "recommend",
   "根据候选人和项目 ID,按客户关注维度生成推荐理由(每维有 evidence 简历原文引用 + confidence)。来源: AI Hunter 工具 #4 (POST /api/recommend)",
   {
@@ -412,7 +421,7 @@ server.tool(
 );
 
 // ---------- D1 #5: score_profile ----------
-server.tool(
+tool(
   "score_profile",
   "给候选人评分(5 维: skillMatch/experienceMatch/techDepth/education/potential),返综合分 + 推荐级别 + 红绿黄信号 + 硬性条件逐条判定(hardChecks, 任一不满足会强制降级)。来源: AI Hunter 工具 #5 (POST /api/score/profile)",
   {
@@ -519,7 +528,7 @@ server.tool(
 );
 
 // ---------- D1 #6: offer_advisor ----------
-server.tool(
+tool(
   "offer_advisor",
   "Offer 决策辅助,返薪酬 gap/5 个 offer 锚点矩阵/入职概率/议价策略。来源: AI Hunter 工具 #6 (POST /api/offer/advisor)",
   {
@@ -606,7 +615,7 @@ server.tool(
 );
 
 // ---------- D1 #7: schedule_interview ----------
-server.tool(
+tool(
   "schedule_interview",
   "自然语言解析 + 安排面试(自动提取候选人/项目/时间/形式),可落库到 Communication 表。来源: AI Hunter 工具 #7 (POST /api/interview/schedule)",
   {
@@ -638,7 +647,7 @@ server.tool(
 );
 
 // ---------- D1 #8: plan_post_hire ----------
-server.tool(
+tool(
   "plan_post_hire",
   "入职跟进计划(月度 followup 话题 + 风险等级 + 升级触发器),可落库 Communication 表。来源: AI Hunter 工具 #8 (POST /api/post-hire/plan)",
   {
@@ -668,7 +677,7 @@ server.tool(
 );
 
 // ---------- D1 #9: search_calendar ----------
-server.tool(
+tool(
   "search_calendar",
   "查飞书日历事件(支持时间区间 + 关键词 + 指定 calendarId)。来源: AI Hunter 工具 #9 (基于 lark-cli calendar +search-event)",
   {
@@ -698,7 +707,7 @@ server.tool(
 );
 
 // ---------- D1 #10: get_llm_config ----------
-server.tool(
+tool(
   "get_llm_config",
   "查 LLM 配置(provider/model/key 状态 + 用量快照),不返明文 key。来源: AI Hunter 工具 #10 (GET /api/admin/llm/keys)",
   {
@@ -787,7 +796,7 @@ server.tool(
 //   错误统一 "not found in workspace xxx", 不区分「不存在」与「属于别的 workspace」。
 
 // ---------- 写入 #1: create_client ----------
-server.tool(
+tool(
   "create_client",
   "建客户: 写 Client 表(health 默认 GOOD, tag 默认 PS)。以调用者身份写入, 落在调用者所在 workspace。",
   {
@@ -827,7 +836,7 @@ server.tool(
 );
 
 // ---------- 写入 #2: create_project ----------
-server.tool(
+tool(
   "create_project",
   "建项目: 写 Project 表(ownerId 记调用者, stage 用库默认 sourced)。可带猎头 SOP 职位分析 jobBrief —— 非空时自动合成岗位画像 profile / jdParsed。以调用者身份写入, 落在调用者所在 workspace。",
   {
@@ -936,7 +945,7 @@ server.tool(
 );
 
 // ---------- 写入 #3: ingest_candidate ----------
-server.tool(
+tool(
   "ingest_candidate",
   "录候选人: 先按 check_duplicate 的同一套逻辑在调用方 workspace 内查重, 命中则返回 duplicate 不写库; 未命中才建 Candidate(ownerId 记调用者)。以调用者身份写入。",
   {
@@ -1032,7 +1041,7 @@ server.tool(
 );
 
 // ---------- 写入 #4: add_candidate_to_project ----------
-server.tool(
+tool(
   "add_candidate_to_project",
   "把候选人加进项目: 写 ProjectCandidate(stage 用库默认 sourced)。已有关联返回 already_in_project, 候选人被有效 Offer 锁定时返回 candidate_in_offer。以调用者身份写入。",
   {
@@ -1143,7 +1152,7 @@ server.tool(
 );
 
 // ---------- 2026-12-17: evaluate_interview (面试纪要 AI 评估) ----------
-server.tool(
+tool(
   "evaluate_interview",
   "面试纪要评估: 按职位的猎头 SOP 职位分析(jobBrief)逐条对面试纪要 → 硬性条件 pass/fail/unknown + 证据原话、不录用红线命中、岗位能力维度评分、四项软技能建议分(collaboration/resilience/innovation/cultureFit)、下一轮必问。结果落 InterviewEvaluation; 软技能分需顾问在页面确认后才写入 InterviewScore 进画像。",
   {
@@ -1244,7 +1253,7 @@ function mcpAddMonths(base: Date, months: number): Date {
 }
 
 // ---------- 写入 #6: update_candidate_stage ----------
-server.tool(
+tool(
   "update_candidate_stage",
   "推进/更新候选人项目阶段: 写 ProjectCandidate.stage + 追加 StageEvent; 可选写结局 outcome/outcomeReason; stage=hired 时写入职日/保证期(缺省入职=now, 保证期=入职+项目 guaranteeMonths 月)并回写候选人当前公司/职位/年薪。以调用者身份写入。",
   {
@@ -1412,7 +1421,7 @@ server.tool(
 );
 
 // ---------- 只读 #11: list_invoices ----------
-server.tool(
+tool(
   "list_invoices",
   "查发票 (只读): 按客户/状态筛, 返回金额、付款方式 kind、发票号、开票/收款日期、实收金额、业绩分配 allocations、关联候选人。",
   {
@@ -1462,7 +1471,7 @@ server.tool(
 );
 
 // ---------- 写入 #7: invoice_action ----------
-server.tool(
+tool(
   "invoice_action",
   "操作发票流转: approve 审批 / issue 开票 (需先审批; 可带 invoiceNumber) / mark-paid 登记收款 (可带 paidAt、paidAmount; 收满→paid, 未收满保持 issued) / cancel 取消。以调用者身份写入。",
   {
@@ -1531,7 +1540,7 @@ server.tool(
 );
 
 // ---------- 写入 #8: allocate_invoice ----------
-server.tool(
+tool(
   "allocate_invoice",
   "发票业绩分配: 不传 allocationId → 新增一条分配 (必填 userName, percent/amount 至少一个, 可带 payStep 1/2/3 与 paidAt); 传 allocationId → 给该分配登记发放 (markPaid=true 用当前时间, 或 paidAt 指定日期; paidAt 传空串清空)。以调用者身份写入。",
   {
@@ -1593,7 +1602,7 @@ server.tool(
 );
 
 // ---------- 只读 #12: list_contracts ----------
-server.tool(
+tool(
   "list_contracts",
   "查合同 (只读): 按客户/状态筛, 返回标题、金额、起止日期、状态、关联项目、创建人、备注。",
   {
@@ -1642,13 +1651,53 @@ server.tool(
 
 } // end registerAllTools
 
+// ============== 角色可见工具白名单 (2026-12-31) ==============
+//
+// 背景: /api/mcp 原来是 admin only, 工具内部不做 role 拦截 —— 端点一放开就等于全给。
+//   现在端点允许 leader 接入, 必须在注册层按角色裁剪, 否则 leader 会直接拿到
+//   发票审批 / 业绩分配 / 模型 Key 查询这些不该给他的工具。
+//
+// 口径:
+//   - 财务类 (list_invoices / invoice_action / allocate_invoice / list_contracts)
+//     属于财务职责; 界面上 leader 也没有「发票审批」菜单。
+//   - 运维类 (get_llm_config) 暴露模型 provider / Key 标识与额度, 属于系统配置。
+//   - 飞书日历 (search_calendar) 读公司日历, 且当前缺 calendar scope, 一并留给 admin。
+export const LEADER_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "parse_jd",
+  "parse_resume",
+  "check_duplicate",
+  "recommend",
+  "score_profile",
+  "offer_advisor",
+  "schedule_interview",
+  "plan_post_hire",
+  "evaluate_interview",
+  "create_client",
+  "create_project",
+  "ingest_candidate",
+  "add_candidate_to_project",
+  "update_candidate_stage",
+]);
+
+/** 该角色能注册/看到哪些工具; 返回 null 表示不裁剪 (admin) */
+export function allowedToolNamesForRole(role?: string | null): ReadonlySet<string> | null {
+  const r = String(role || "").trim();
+  if (r === "admin") return null;
+  if (r === "leader") return LEADER_TOOL_NAMES;
+  return new Set<string>();
+}
+
 // ============== 工具元信息 (调试/监控用) ==============
 
 /** 列所有已注册 tool 的 name + description */
-export function listRegisteredTools(): Array<{ name: string; description: string }> {
+export function listRegisteredTools(role?: string | null): Array<{ name: string; description: string }> {
   // 用一个临时 server 拿 _registeredTools (SDK 私有结构, 仅 debug 用)
   // 注: 不调 transport 不连 mcpServer, 不创建 session
-  const tempServer = createMcpServer();
+  // 2026-12-31: 传 role 时只返回该角色可见的工具 (与真正注册口径一致);
+  //   不传 role 表示「调试看全量」, 按 admin 口径列出, 避免调试入口漏新工具。
+  //   HTTP 的 ?info=1 始终传真实 role, 不受这个默认值影响。
+  const effectiveRole = role && String(role).trim() ? String(role).trim() : "admin";
+  const tempServer = createMcpServer({ id: "list-registered-tools", role: effectiveRole });
   const internal: any = (tempServer as any)._registeredTools;
   if (!internal || typeof internal !== "object") return [];
   return Object.entries(internal).map(([name, t]: [string, any]) => ({

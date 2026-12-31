@@ -13,7 +13,8 @@
 // 完整配置指南: docs/mcp-client-setup.md
 
 import { NextRequest } from "next/server";
-import { requireAdmin, authErrorResponse } from "@/lib/admin-auth";
+import { requireUser, authErrorResponse } from "@/lib/admin-auth";
+import { getUserRoles } from "@/lib/user-roles";
 import { getOrCreateMcpTransport, listRegisteredTools, getMcpPoolSize } from "@/lib/mcp-server";
 
 export const runtime = "nodejs"; // MCP SDK 需要 Node.js (不是 edge)
@@ -23,11 +24,35 @@ export const maxDuration = 300; // 5 分钟,覆盖所有 tool 最长 LLM 调用
 
 // ============== 鉴权 middleware ==============
 
-/** 鉴权: admin only. 返回 { user } = 通过, Response = 拒绝 */
-function authGuard(req: NextRequest): { user: ReturnType<typeof requireAdmin> } | Response {
+/**
+ * 2026-12-31: 鉴权从「admin only」放宽到「admin / leader」。
+ *   工具注册层会按角色裁剪 (leader 只拿 14 个业务工具, 财务与运维类不给),
+ *   所以这里只判断「能不能接入 MCP」, 不再一刀切要求 admin。
+ *   返回 role 供 handleMcp / ?info=1 决定注册哪些工具。
+ */
+const MCP_ALLOWED_ROLES = new Set(["admin", "leader"]);
+
+async function authGuard(req: NextRequest): Promise<{ user: { id: string; role: string; name?: string } } | Response> {
   try {
-    const user = requireAdmin(req);
-    return { user };
+    const user = requireUser(req);
+    // 多角色: UserRole 表 + User.role 兜底; 取并集里有没有 admin / leader
+    let roles: string[] = [];
+    try {
+      roles = await getUserRoles(user.id);
+    } catch {
+      roles = [user.role];
+    }
+    const hit = roles.find((r) => MCP_ALLOWED_ROLES.has(r));
+    if (!hit) {
+      return new Response(
+        JSON.stringify({
+          error: "forbidden",
+          message: "该操作需要管理员（admin）或主管（leader）角色；当前账号未持有",
+        }),
+        { status: 403, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return { user: { id: user.id, role: hit, name: (user as any).name } };
   } catch (e) {
     const r = authErrorResponse(e);
     if (r) {
@@ -42,12 +67,14 @@ function authGuard(req: NextRequest): { user: ReturnType<typeof requireAdmin> } 
 
 // ============== 通用 handler: 委托给 transport.handleRequest ==============
 
-async function handleMcp(req: NextRequest, user?: ReturnType<typeof requireAdmin>): Promise<Response> {
+type McpCaller = { id: string; role: string; name?: string };
+
+async function handleMcp(req: NextRequest, user?: McpCaller): Promise<Response> {
   // 1. 鉴权 (并把身份带下去 —— 2026-12-04 第二批-b)
   //    工具直连 prisma、绕过 HTTP 路由的 workspace 隔离, 必须靠调用方身份做服务端裁定。
   let caller = user;
   if (!caller) {
-    const auth = authGuard(req);
+    const auth = await authGuard(req);
     if (auth instanceof Response) return auth;
     caller = auth.user;
   }
@@ -91,13 +118,15 @@ export async function DELETE(req: NextRequest) {
  *   内部无调用方依赖它免鉴权 (只有 tests/mcp-server.test.mjs 的一个 dev 用例, 已同步更新)。
  */
 async function handleGetWithOptionalInfo(req: NextRequest): Promise<Response> {
-  // 1. 鉴权 (与 handleMcp 一致; 2026-12-04 起 ?info=1 也要 admin)
-  const auth = authGuard(req);
+  // 1. 鉴权 (与 handleMcp 一致; 2026-12-04 起 ?info=1 也要鉴权)
+  const auth = await authGuard(req);
   if (auth instanceof Response) return auth;
+  const caller = auth.user;
 
   const url = new URL(req.url);
   if (url.searchParams.get("info") === "1") {
-    const tools = listRegisteredTools();
+    // 2026-12-31: 按调用方角色返回可见工具 (leader 只看到 14 个)
+    const tools = listRegisteredTools(caller.role);
     return new Response(
       JSON.stringify(
         {
@@ -105,6 +134,7 @@ async function handleGetWithOptionalInfo(req: NextRequest): Promise<Response> {
           server: "ai-hunter",
           version: "0.7.0",
           toolCount: tools.length,
+          role: caller.role,
           tools,
           // 提示客户端怎么连
           endpoint: "/api/mcp",
