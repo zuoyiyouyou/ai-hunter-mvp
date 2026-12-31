@@ -199,7 +199,7 @@ describe("候选人详情页布局与 Agent 友好 (2026-12-19)", () => {
       assert.ok(!/#[0-9a-fA-F]{6}\b/.test(src), `${rel} 不应硬编码色值`);
       assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(src), `${rel} 不应含 emoji`);
     }
-    // 版本号已升到 0.8.95.0
-    assert.ok(readRoot("package.json").includes('"version": "0.8.95.0"'), "package.json 版本应为 0.8.95.0");
+    // 版本号已升到 0.8.96.0
+    assert.ok(readRoot("package.json").includes('"version": "0.8.96.0"'), "package.json 版本应为 0.8.96.0");
   });
 });

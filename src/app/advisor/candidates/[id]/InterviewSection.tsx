@@ -116,6 +116,9 @@ export function InterviewSection({
   });
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  // 2026-12-31: 删除面试 (按钮放每张面试卡片上, 调既有 DELETE 接口)
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const openResultModal = (iv: Interview) => {
     setEditing(iv);
@@ -160,6 +163,32 @@ export function InterviewSection({
       setModalError(e?.message || "保存失败");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // 2026-12-31: 删除面试记录 (二次确认 → DELETE /api/admin/candidates/[id]/interviews/[ivId])
+  //   只删这条面试记录, 不改候选人阶段 / 项目阶段 (接口本身也不动)
+  const handleDelete = async (iv: Interview) => {
+    const label = `第 ${iv.round} 轮 ${TYPE_LABEL[iv.type] || iv.type}（${formatDate(iv.scheduledAt)}）`;
+    if (typeof window !== "undefined" && !window.confirm(`确定删除面试「${label}」？删除后不可恢复。`)) return;
+    setDeletingId(iv.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await fetch(`/api/admin/candidates/${candidateId}/interviews/${iv.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.ok) throw new Error(j?.message || j?.error || `HTTP ${r.status}`);
+      setList((prev) => prev.filter((x) => x.id !== iv.id));
+      setNotice(`已删除面试：${label}`);
+      await fetchList();
+      router.refresh();
+    } catch (e: any) {
+      setError(`删除失败: ${e?.message || "未知错误"}`);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -210,6 +239,11 @@ export function InterviewSection({
           <span>{error}</span>
         </div>
       )}
+      {notice && (
+        <div className="pg-notice pg-notice--ok" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
 
       {loaded && (
         <Card>
@@ -256,6 +290,15 @@ export function InterviewSection({
                               下一轮
                             </Link>
                           )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(iv)}
+                            disabled={deletingId === iv.id}
+                            title="删除这条面试记录（不可恢复）"
+                          >
+                            {deletingId === iv.id ? "删除中..." : "删除"}
+                          </Button>
                         </div>
                       </div>
                       {iv.feedback && (
