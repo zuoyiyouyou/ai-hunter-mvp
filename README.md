@@ -9,12 +9,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1244289921-web/ai-hunter-mvp/blob/main/LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4B67B4?style=flat-square"></a>
+  <a href="https://github.com/zuoyiyouyou/ai-hunter-mvp/blob/main/LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4B67B4?style=flat-square"></a>
   <a href="./NOTICE.md"><img alt="Dual License" src="https://img.shields.io/badge/license-AGPL--3.0%20%7C%20Commercial-4B67B4?style=flat-square"></a>
   <img alt="Version" src="https://img.shields.io/badge/version-0.8.95.0-4B67B4?style=flat-square">
   <img alt="MCP tools" src="https://img.shields.io/badge/MCP-20%20tools-4B67B4?style=flat-square">
   <img alt="macOS local" src="https://img.shields.io/badge/macOS-11%2B%20arm64-4B67B4?style=flat-square">
   <a href="https://nextjs.org"><img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-000?style=flat-square&logo=nextdotjs"></a>
+</p>
+
+<p align="center">
+  <b>如果这个项目对你有用，欢迎点个 Star 支持一下</b> · <a href="https://github.com/zuoyiyouyou/ai-hunter-mvp/issues/new?template=bug.yml">问题反馈</a>
+</p>
+
+<p align="center">
+  <img src="./docs/assets/demo.gif" alt="演示：候选人列表悬浮预览 + 新建推荐报告" width="90%">
 </p>
 
 <p align="center">
@@ -66,7 +74,7 @@
 
 ## 下载安装（macOS 本地版）
 
-前往 [GitHub Releases](https://github.com/1244289921-web/ai-hunter-mvp/releases/latest) 下载最新 DMG：
+前往 [GitHub Releases](https://github.com/zuoyiyouyou/ai-hunter-mvp/releases/latest) 下载最新 DMG：
 
 - 系统要求：macOS 11+，Apple Silicon（arm64）—— Intel 芯片需要另出 x64 包
 - 磁盘：安装包约 75 MB，安装后约 230 MB，建议预留 1 GB 以上空间
@@ -174,7 +182,7 @@ docs/                     # 使用与接入文档
 - [MCP 接入指南](./docs/mcp-client-setup.md)
 - [macOS 本地版安装与说明](./docs/macos-local-install.md)
 - [架构说明](./docs/architecture.md)
-- [发布说明](https://github.com/1244289921-web/ai-hunter-mvp/releases)
+- [发布说明](https://github.com/zuoyiyouyou/ai-hunter-mvp/releases)
 - [贡献指南](./CONTRIBUTING.md) · [安全策略](./SECURITY.md) · [第三方声明](./THIRD_PARTY_NOTICES.md)
 
 ---

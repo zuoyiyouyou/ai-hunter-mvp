@@ -13,7 +13,7 @@
 
 ## 二、安装
 
-1. 从 [GitHub Releases](https://github.com/1244289921-web/ai-hunter-mvp/releases/latest) 下载 `AI-Hunter-macOS-arm64-v0.8.95.0.dmg`
+1. 从 [GitHub Releases](https://github.com/zuoyiyouyou/ai-hunter-mvp/releases/latest) 下载 `AI-Hunter-macOS-arm64-v0.8.95.0.dmg`
 2. 打开 DMG，把 `AI Hunter.app` 和 `停止 AI Hunter.app` 一起拖进「应用程序」
 3. 推出磁盘映像（不要直接在挂载的 DMG 里长期运行）
 4. 首次打开：安装包暂未做苹果公证，若提示「无法验证开发者」→ 右键 App → 打开 → 再点打开；或在终端执行：

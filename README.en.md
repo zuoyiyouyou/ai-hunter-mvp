@@ -18,6 +18,14 @@
 </p>
 
 <p align="center">
+  <b>If this project helps you, a Star is appreciated</b> · <a href="https://github.com/zuoyiyouyou/ai-hunter-mvp/issues/new?template=bug.yml">Report a problem</a>
+</p>
+
+<p align="center">
+  <img src="./docs/assets/demo.gif" alt="Demo: candidate hover preview and new recommendation report" width="90%">
+</p>
+
+<p align="center">
   <img src="./docs/assets/screenshot-home.png" alt="AI Hunter dashboard" width="90%">
 </p>
 
@@ -47,7 +55,7 @@ Five roles: Consultant, Leader, Boss, Finance, Admin.
 
 ## Download (macOS local app)
 
-Download the latest DMG from [GitHub Releases](https://github.com/1244289921-web/ai-hunter-mvp/releases/latest).
+Download the latest DMG from [GitHub Releases](https://github.com/zuoyiyouyou/ai-hunter-mvp/releases/latest).
 
 - macOS 11+, Apple Silicon (arm64); Intel needs a separate x64 build
 - App is not notarized yet: first open via right-click → Open, or run `xattr -dr com.apple.quarantine "/Applications/AI Hunter.app"`
