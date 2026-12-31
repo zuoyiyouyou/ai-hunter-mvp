@@ -148,6 +148,53 @@ export function findClientInWorkspace(id: string, workspaceId: string) {
   return prisma.client.findFirst({ where: { id, workspaceId } });
 }
 
+// ============== 项目级可见范围 (2026-12-31 维护者口径) ==============
+//
+// 维护者明确的数据边界:
+//   1) 候选人数据不限制 —— 全库可读, 整库查重保留 (所以这里**不接** getScopedUserIds);
+//   2) 别人的项目: 只有「项目成员」才可读 / 可操作;
+//   3) 面试记录跟随项目成员关系;
+//   4) admin 例外 (不限)。
+//
+// 「项目成员」包含三种身份 —— 只看 ProjectMember 会把自己创建 / 主带的项目挡掉,
+//   很多项目建的时候并没有写 ProjectMember 行:
+//   ownerId === me || mainConsultantId === me || ProjectMember 存在。
+export async function canAccessProject(
+  sessionUser: McpSessionUser | undefined,
+  projectId: string,
+  workspaceId: string,
+): Promise<boolean> {
+  const me = sessionUser?.id;
+  if (!me) return false;
+  if (sessionUser?.role === 'admin') return true;
+  const p = await prisma.project.findFirst({
+    where: { id: projectId, workspaceId },
+    select: {
+      ownerId: true,
+      mainConsultantId: true,
+      members: { where: { userId: me }, select: { id: true }, take: 1 },
+    },
+  });
+  if (!p) return false;
+  if (p.ownerId === me) return true;
+  if (p.mainConsultantId === me) return true;
+  return (p.members?.length ?? 0) > 0;
+}
+
+/** 校验不通过就抛错 (读 / 写工具同一口径; 文案不区分「不存在」与「无权限」) */
+export async function assertProjectAccess(
+  sessionUser: McpSessionUser | undefined,
+  projectId: string,
+  workspaceId: string,
+): Promise<void> {
+  const ok = await canAccessProject(sessionUser, projectId, workspaceId);
+  if (!ok) {
+    throw new Error(
+      `project_access_denied: 你不是该项目成员（主顾问 / 组员），无权操作 ${projectId}`,
+    );
+  }
+}
+
 // ============== 写入工具的身份上下文 (2026-12-14) ==============
 //
 // workspace 隔离对**写入**的要求比只读更硬: 不能出现「A 工作区的调用方把数据写进 B 工作区」
@@ -402,6 +449,8 @@ tool(
     language: z.enum(["zh", "en"]).default("zh").describe("语言 (zh/en, 默认 zh)"),
   },
   async (args) => {
+    // 2026-12-31: 推荐理由要读项目 JD / 职位分析 ⇒ 先校验项目成员身份
+    await assertProjectAccess(sessionUser, args.projectId, resolveWorkspace((args as any).workspaceId));
     const result = await generateRecommendations({
       candidateId: args.candidateId,
       projectId: args.projectId,
@@ -442,6 +491,8 @@ tool(
     if (!project) {
       throw new Error(`project not found in workspace ${ws}: ${args.projectId}`);
     }
+    // 2026-12-31: 项目可见范围 —— 候选人/查重不限制; 别人的项目要求是成员
+    await assertProjectAccess(sessionUser, args.projectId, ws);
 
     // decode 30 字段
     const candidateForScore = {
@@ -569,6 +620,8 @@ tool(
     if (!project) {
       throw new Error(`project not found in workspace ${ws}: ${args.projectId}`);
     }
+    // 2026-12-31: 项目可见范围 —— 候选人/查重不限制; 别人的项目要求是成员
+    await assertProjectAccess(sessionUser, args.projectId, ws);
 
 
     const candidateForAdvisor = {
@@ -629,6 +682,14 @@ tool(
     workspaceId: z.string().optional().describe("workspace ID (跨表查询; 不填取 MCP_WORKSPACE_ID)"),
   },
   async (args) => {
+    // projectId 可选: 传了才校验 (给还没进项目的人安排面试属于正常用法)
+    if (args.defaultProjectId) {
+      await assertProjectAccess(
+        sessionUser,
+        args.defaultProjectId,
+        resolveWorkspace(args.workspaceId),
+      );
+    }
     const result = await parseInterviewFromText({
       rawText: args.text,
       defaultCandidateId: args.defaultCandidateId,
@@ -658,6 +719,8 @@ tool(
     workspaceId: z.string().optional().describe("workspace ID (不填取 MCP_WORKSPACE_ID)"),
   },
   async (args) => {
+    // 2026-12-31: 入职计划读项目信息 ⇒ 校验项目成员身份
+    await assertProjectAccess(sessionUser, args.projectId, resolveWorkspace(args.workspaceId));
     const plan = await generateFollowupPlan({
       candidateId: args.candidateId,
       projectId: args.projectId,
@@ -1065,6 +1128,7 @@ tool(
         `project not found in workspace ${ctx.workspaceId}: ${args.projectId}`,
       );
     }
+    await assertProjectAccess(sessionUser, args.projectId, ctx.workspaceId);
     if (!candidate) {
       throw new Error(
         `candidate not found in workspace ${ctx.workspaceId}: ${args.candidateId}`,
@@ -1171,6 +1235,7 @@ tool(
     if (args.projectId) {
       project = await findProjectInWorkspace(args.projectId, ws);
       if (!project) throw new Error(`project not found in workspace ${ws}: ${args.projectId}`);
+      await assertProjectAccess(sessionUser, args.projectId, ws);
     }
 
     let clientName: string | null = null;
@@ -1278,6 +1343,7 @@ tool(
     if (!candidate) throw new Error(`candidate not found in workspace ${ctx.workspaceId}: ${args.candidateId}`);
     const project = await findProjectInWorkspace(args.projectId, ctx.workspaceId);
     if (!project) throw new Error(`project not found in workspace ${ctx.workspaceId}: ${args.projectId}`);
+    await assertProjectAccess(sessionUser, args.projectId, ctx.workspaceId);
 
     const pc = await prisma.projectCandidate.findUnique({
       where: { projectId_candidateId: { projectId: args.projectId, candidateId: args.candidateId } },
