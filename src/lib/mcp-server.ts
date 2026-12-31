@@ -166,7 +166,9 @@ export async function canAccessProject(
 ): Promise<boolean> {
   const me = sessionUser?.id;
   if (!me) return false;
-  if (sessionUser?.role === 'admin') return true;
+  // 2026-12-31: 先确认项目确实在该 workspace, 再谈「admin 例外」。
+  //   原实现 admin 直接 return true, 会跳过 workspace 校验 ⇒
+  //   声明一个别的 workspace 也能「通过」项目校验（本地实测过）。
   const p = await prisma.project.findFirst({
     where: { id: projectId, workspaceId },
     select: {
@@ -176,6 +178,7 @@ export async function canAccessProject(
     },
   });
   if (!p) return false;
+  if (sessionUser?.role === 'admin') return true;
   if (p.ownerId === me) return true;
   if (p.mainConsultantId === me) return true;
   return (p.members?.length ?? 0) > 0;
