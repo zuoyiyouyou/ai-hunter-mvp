@@ -37,6 +37,8 @@ export function OfferRowActions({ offer }: { offer: OfferRow }) {
   const [modal, setModal] = useState<null | "status" | "edit">(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 2026-12-31: 关闭 Offer (后端 DELETE 实现的是软删 = status -> closed, 不物理删除)
+  const [closing, setClosing] = useState(false);
 
   // 改状态表单
   const [nextStatus, setNextStatus] = useState(offer.status);
@@ -126,6 +128,38 @@ export function OfferRowActions({ offer }: { offer: OfferRow }) {
     }
   }, [submitting, offer.id, router]);
 
+  // 2026-12-31: 关闭 Offer — DELETE /api/advisor/offers/[id] 是软删 (status -> closed)
+  //   已关联的发票 / 入职 / 业绩分配记录全部保留, 只是这条 Offer 不再参与进行中流程
+  const submitClose = useCallback(async () => {
+    if (submitting) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm("确定关闭这条 Offer？状态会变为「已关闭」，关联的发票与业绩记录保留、不会删除。")
+    ) {
+      return;
+    }
+    setSubmitting(true);
+    setClosing(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/advisor/offers/${encodeURIComponent(offer.id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.ok) {
+        setError(j?.message || `关闭失败 (HTTP ${r.status})`);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("网络异常, 请检查网络后重试");
+    } finally {
+      setSubmitting(false);
+      setClosing(false);
+    }
+  }, [submitting, offer.id, router]);
+
   const submitEdit = useCallback(async () => {
     if (submitting) return;
     const payload: Record<string, any> = {};
@@ -185,6 +219,17 @@ export function OfferRowActions({ offer }: { offer: OfferRow }) {
         <Button variant="ghost" size="sm" onClick={openEdit}>
           编辑
         </Button>
+        {offer.status !== "closed" && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={submitClose}
+            disabled={submitting || closing}
+            title="关闭后状态变为「已关闭」，发票与业绩记录保留"
+          >
+            {closing ? "关闭中..." : "关闭"}
+          </Button>
+        )}
         {offer.status === "accepted" && (
           <>
             <Button

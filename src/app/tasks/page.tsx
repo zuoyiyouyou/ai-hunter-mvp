@@ -118,6 +118,8 @@ export default function TasksPage() {
   const [showCreate, setShowCreate] = useState(false);
   // 筛选面板默认收起, 首屏直接看到任务表。
   const [filterOpen, setFilterOpen] = useState(false);
+  // 2026-12-31: 删除任务 (后端 DELETE /api/tasks/[id] 早已存在, 界面一直没有入口)
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // 创建表单 state
   const [newTitle, setNewTitle] = useState("");
@@ -268,6 +270,34 @@ export default function TasksPage() {
       if (data.ok) loadTasks();
     } catch (e: any) {
       setErr(e?.message || String(e));
+    }
+  }
+
+  // 2026-12-31: 删除任务 — 二次确认后调 DELETE /api/tasks/[id]
+  //   权限口径与后端一致: 只有任务创建人 / 老板 / 管理员能删, 其他人返回 403
+  async function handleDelete(taskId: string, title: string) {
+    if (typeof window !== "undefined" && !window.confirm(`确定删除任务「${title}」？删除后不可恢复。`)) return;
+    setDeletingId(taskId);
+    setErr(null);
+    try {
+      const r = await fetch(`/api/tasks/${taskId}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data?.ok) {
+        setErr(
+          data?.message ||
+            (r.status === 403 ? "只有任务创建人、老板或管理员可以删除这条任务" : `删除失败 (${r.status})`),
+        );
+        return;
+      }
+      setTasks((prev) => prev.filter((x) => x.id !== taskId));
+      loadTasks();
+    } catch (e: any) {
+      setErr(e?.message || "删除失败");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -588,6 +618,15 @@ export default function TasksPage() {
                     )}
                     <Button variant="default" size="sm" onClick={() => handleToggleWatch(t.id)}>
                       {t.watchedByMe ? "取消关注" : "关注"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDelete(t.id, t.title)}
+                      disabled={deletingId === t.id}
+                      title="删除这条任务（不可恢复）"
+                    >
+                      {deletingId === t.id ? "删除中..." : "删除"}
                     </Button>
                   </div>
                 </td>
