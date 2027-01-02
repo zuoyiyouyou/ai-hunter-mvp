@@ -8,12 +8,13 @@
 //   - 本接口给滑出面板用: 基本信息 + 当前职位/薪资 + 教育 + 工作经历 (4 段) +
 //     参与项目 (5 个) + 最近沟通 (5 条) + 拥有者; 不返回简历原文 (体量小, 悬停即取)
 //
-// 鉴权: 登录用户; 与详情页同一隐私口径: admin/finance 看全部, 其余按 getScopedUserIds
-//   (ownerId 范围), 范围外一律 404 (不泄漏存在性)。
+// 鉴权: 登录用户; 2026-12-31 与详情页同口径 —— 候选人按 workspace 隔离, 全员可读,
+//   跨 workspace 一律 404 (不泄漏存在性)。
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser, authErrorResponse, getScopedUserIds } from "@/lib/admin-auth";
+import { requireUser, authErrorResponse } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
+import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
 import { parseStringList } from "@/lib/ingest-fields";
 import { PROJECT_STAGE_LABEL, COMM_TYPE_LABEL, CANDIDATE_STATUS_LABEL, labelOf } from "@/lib/labels";
 
@@ -44,9 +45,9 @@ export async function GET(req: NextRequest, props: RouteParams) {
     throw e;
   }
 
-  const scopedIds = await getScopedUserIds(me.id);
-  const where: { id: string; ownerId?: { in: string[] } } = { id: params.id };
-  if (scopedIds) where.ownerId = { in: scopedIds };
+  // 2026-12-31: 悬停预览与详情页同口径 —— 候选人按 workspace 隔离, 不再按 owner 过滤
+  const hoverWs = await resolveDefaultWorkspaceId();
+  const where = { id: params.id, workspaceId: hoverWs };
 
   try {
     const c = await prisma.candidate.findFirst({

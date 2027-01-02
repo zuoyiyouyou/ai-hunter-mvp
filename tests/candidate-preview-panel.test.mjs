@@ -30,11 +30,12 @@ const PROJ = "app/advisor/projects/[id]/ProjectCandidateTable.tsx";
 const CSS = "app/screens.css";
 
 describe("候选人悬浮预览面板 (2026-12-29 品聘式右侧滑出)", () => {
-  test("1) hover API: 登录 + 隐私 scope + 面板所需字段", () => {
+  test("1) hover API: 登录 + workspace 隔离 + 面板所需字段", () => {
     const src = read(API);
     assert.ok(src.includes("requireUser(req)"), "应校验登录");
-    assert.ok(src.includes("getScopedUserIds(me.id)"), "应使用 #6 隐私 scope");
-    assert.ok(src.includes("where.ownerId = { in: scopedIds }"), "按 ownerId 过滤");
+    assert.ok(src.includes("resolveDefaultWorkspaceId()"), "2026-12-31: 与 MCP 对齐, 候选人按 workspace 隔离");
+    assert.ok(src.includes("workspaceId: hoverWs"), "按 workspaceId 过滤 (不再按 owner 上下级)");
+    assert.ok(!src.replace(/\/\/.*$/gm, "").includes("getScopedUserIds"), "不应再调用 #6 owner scope 函数");
     assert.ok(src.includes("candidate_not_found"), "范围外 404 不泄漏存在性");
     for (const k of ["currentCompany", "currentPosition", "totalWorkYears", "expectedSalary", "workExperiencesV2", "educations", "projects", "communications", "statusLabel"]) {
       assert.ok(src.includes(k), `面板数据应带 ${k}`);

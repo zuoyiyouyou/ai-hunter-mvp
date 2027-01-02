@@ -174,6 +174,7 @@ export async function canAccessProject(
     select: {
       ownerId: true,
       mainConsultantId: true,
+      isShared: true,
       members: { where: { userId: me }, select: { id: true }, take: 1 },
     },
   });
@@ -181,7 +182,9 @@ export async function canAccessProject(
   if (sessionUser?.role === 'admin') return true;
   if (p.ownerId === me) return true;
   if (p.mainConsultantId === me) return true;
-  return (p.members?.length ?? 0) > 0;
+  if (p.members?.length ?? 0) return true;
+  // 2026-12-31: 与网页 visibleProjectWhere 同口径 —— isShared「共享给全员」也算可见
+  return !!p.isShared;
 }
 
 /** 校验不通过就抛错 (读 / 写工具同一口径; 文案不区分「不存在」与「无权限」) */

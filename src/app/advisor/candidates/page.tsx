@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
 import { getSessionFromCookiesAsync } from "@/lib/admin-auth";
-import { getScopedUserIds } from "@/lib/admin-auth";
 import { computeBatchFit, deriveRequirement, type ProjectForFit } from "@/lib/server/job-fit-batch";
 import BatchInterviewButton from "./BatchInterviewButton";
 import CandidatesFilter from "./CandidatesFilter";
@@ -70,7 +69,8 @@ export default async function AdvisorCandidatesPage(
   const me = await getSessionFromCookiesAsync();
   // 2026-11-26 strict: 生产环境无有效 HMAC session ⇒ 跳登录
   if (!me) redirect("/login?from=/advisor/candidates");
-  const scopedIds = await getScopedUserIds(me.id);
+  // 2026-12-31: 候选人对全员可见 (只按 workspace 隔离, 不再按 owner 上下级过滤)
+  const listWorkspaceId = await resolveDefaultWorkspaceId();
   const projectId = searchParams?.projectId;
 
   // 1) 解析 project 名称 (用于显示 "已过滤: 项目名 [清除]")
@@ -102,9 +102,7 @@ export default async function AdvisorCandidatesPage(
     projectIsEmpty = (projectCandidateIds ?? []).length === 0;
   }
 
-  const where: any = scopedIds
-    ? { ownerId: { in: scopedIds } }
-    : {};  // admin/finance 不过滤
+  const where: any = { workspaceId: listWorkspaceId };
   if (projectCandidateIds) {
     where.id = { in: projectCandidateIds };
   }
@@ -196,8 +194,7 @@ export default async function AdvisorCandidatesPage(
   });
 
   // 3) 「批量排面试」的项目下拉 = 真实项目 (prisma Project), 不是 mock PROJECTS
-  //    口径跟 GET /api/advisor/projects 一致: 当前工作区 + 本人/下级可见
-  //    (admin/finance 看全部 —— getScopedUserIds 对这两个角色返 null)
+  //    口径跟 GET /api/advisor/projects 一致: 当前工作区 + 项目成员可见 (admin 全部)
   let projects: Array<{ id: string; title: string; client?: string }> = [];
   try {
     // 2026-12-24: 项目下拉只列当前用户可见的项目 (项目成员 / owner / 主顾问; admin 全部)

@@ -26,6 +26,8 @@ describe("MCP · 项目可见范围 (2026-12-31)", () => {
     assert.ok(SERVER.includes("p.ownerId === me"), "创建者应视为成员");
     assert.ok(SERVER.includes("p.mainConsultantId === me"), "主顾问应视为成员");
     assert.ok(SERVER.includes("members: { where: { userId: me }"), "应查 ProjectMember");
+    assert.ok(SERVER.includes("isShared: true"), "应 select isShared");
+    assert.ok(SERVER.includes("return !!p.isShared;"), "isShared 共享给全员的项目 = 可见 (与网页 visibleProjectWhere 同口径)");
   });
 
   test("2) admin 例外必须在 workspace 校验之后 (防跨 workspace 放行)", () => {

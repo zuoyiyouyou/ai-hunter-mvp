@@ -23,9 +23,9 @@ import { prisma } from "@/lib/prisma";
 import {
   requireNonAdmin,
   authErrorResponse,
-  getScopedUserIds,
   getSessionFromCookiesAsync,
 } from "@/lib/admin-auth";
+import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,15 +42,13 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
 
   const candidateId = params.id;
 
-  // 隔离口径与详情页完全一致: getScopedUserIds(me.id) → ownerId in scopedIds
+  // 2026-12-31: 与详情页一致 —— 候选人按 workspace 隔离, 不再按 owner 上下级过滤
   const me = await getSessionFromCookiesAsync();
   if (!me) {
     return NextResponse.json({ error: "unauthorized", message: "请先登录" }, { status: 401 });
   }
-  const scopedIds = await getScopedUserIds(me.id);
-  const where = scopedIds
-    ? { id: candidateId, ownerId: { in: scopedIds } }
-    : { id: candidateId };
+  const sectionsWorkspaceId = await resolveDefaultWorkspaceId();
+  const where = { id: candidateId, workspaceId: sectionsWorkspaceId };
 
   const candidate = await (prisma as any).candidate.findFirst({
     where,

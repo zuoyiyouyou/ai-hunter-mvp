@@ -3,6 +3,9 @@
 // 视觉: 设计系统 v2 (ds-* 组件) + pages/misc.css
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSessionFromCookiesAsync } from "@/lib/admin-auth";
+import { getUserRoles } from "@/lib/user-roles";
 import {
   Card,
   CardBody,
@@ -35,6 +38,12 @@ function Progress({ value, label, tone }: { value: number; label?: string; tone?
 }
 
 export default async function BossDashboard() {
+  // 2026-12-31: 角色守卫 —— 经营看板只给老板 / 管理员（原来 leader 直接输网址也能进）
+  const session = await getSessionFromCookiesAsync().catch(() => null);
+  if (!session) redirect("/login?from=/boss");
+  const roles = await getUserRoles(session.id).catch(() => [session.role]);
+  if (!(roles.includes("boss") || roles.includes("admin"))) redirect("/");
+
   const m = await loadBossMetrics();
   return (
     <div className="misc-page ds-page">

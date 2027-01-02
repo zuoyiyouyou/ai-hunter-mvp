@@ -11,6 +11,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromCookiesAsync } from "@/lib/admin-auth";
+import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
+import { visibleProjectWhere } from "@/lib/project-visibility";
 import {
   PageHeader,
   Card,
@@ -85,7 +87,26 @@ export default async function InterviewsPage(props: PageProps) {
     rawStatus && STATUS_META[rawStatus] ? rawStatus : "";
   const activeStatusMeta = activeStatus ? STATUS_META[activeStatus] : null;
 
-  const where: { status?: string } = {};
+  // 2026-12-31 与 MCP 对齐: 面试记录跟随「项目成员」可见性
+  //   先算当前用户可见项目 → 该项目的 ProjectCandidate → 只查这些 projectCandidateId 的面试。
+  //   注意 in: [] 时 Prisma 返 0 行 (不会 500), 所以无条件赋值, 不要写成 if (ids.length)。
+  const ivWorkspaceId = await resolveDefaultWorkspaceId();
+  const visibleProjects = await prisma.project.findMany({
+    where: { workspaceId: ivWorkspaceId, ...(await visibleProjectWhere(session.id)) },
+    select: { id: true },
+  });
+  const visibleProjectIds = visibleProjects.map((p) => p.id);
+  const visiblePcs = visibleProjectIds.length
+    ? await prisma.projectCandidate.findMany({
+        where: { projectId: { in: visibleProjectIds } },
+        select: { id: true },
+      })
+    : [];
+  const visiblePcIds = visiblePcs.map((pc) => pc.id);
+
+  const where: { status?: string; projectCandidateId: { in: string[] } } = {
+    projectCandidateId: { in: visiblePcIds },
+  };
   if (activeStatus) where.status = activeStatus;
 
   // 1) 面试列表 (分步查: 不拉嵌套关系)
@@ -95,8 +116,10 @@ export default async function InterviewsPage(props: PageProps) {
     take: 100,
   });
 
-  // 总量 (不受筛选影响, 用于页头说明)
-  const totalAll = await prisma.interview.count();
+  // 总量 (与列表同一可见范围, 只按可见项目统计, 不受状态筛选影响)
+  const totalAll = await prisma.interview.count({
+    where: { projectCandidateId: { in: visiblePcIds } },
+  });
 
   // 2) ProjectCandidate 关联 (拿 candidateId / projectId)
   type PcLite = { id: string; candidateId: string; projectId: string; stage: string };

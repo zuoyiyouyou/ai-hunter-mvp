@@ -58,20 +58,22 @@ describe("候选人详情「推荐报告」入口 (2026-12-15)", () => {
     assert.ok(src.includes("r.ok ? r.json() : null"), "404 响应不要当 JSON 解析");
   });
 
-  test("3) 新增 GET /api/candidates 与 /api/candidates/[id], 按 #6 scope 过滤", () => {
+  test("3) 新增 GET /api/candidates 与 /api/candidates/[id], 按 workspace 隔离", () => {
     const list = read(LIST_API);
     assert.ok(/export async function GET/.test(list), "/api/candidates 应有 GET");
     assert.ok(list.includes("requireUser(req)"), "需登录");
-    assert.ok(list.includes("getScopedUserIds(me.id)"), "按 #6 隐私 scope");
-    assert.ok(list.includes("ownerId: { in: scopedIds }"), "scope 过滤 ownerId");
+    assert.ok(list.includes("resolveDefaultWorkspaceId()"), "2026-12-31: 与 MCP 对齐, 按 workspace 隔离");
+    assert.ok(list.includes("workspaceId: listWs"), "workspace 过滤候选人");
+    assert.ok(!list.replace(/\/\/.*$/gm, "").includes("getScopedUserIds"), "不应再调用 #6 owner scope 函数");
     assert.ok(list.includes("take: limit"), "limit 生效");
     assert.ok(list.includes("candidates,"), "返回 candidates 数组");
 
     const item = read(ITEM_API);
     assert.ok(/export async function GET/.test(item), "/api/candidates/[id] 应有 GET");
     assert.ok(item.includes("requireUser(req)"), "需登录");
-    assert.ok(item.includes("getScopedUserIds(me.id)"), "按 #6 隐私 scope");
-    assert.ok(item.includes("where.ownerId = { in: scopedIds }"), "scope 过滤 ownerId");
+    assert.ok(item.includes("resolveDefaultWorkspaceId()"), "2026-12-31: 与 MCP 对齐, 按 workspace 隔离");
+    assert.ok(item.includes("workspaceId: itemWs"), "workspace 过滤候选人");
+    assert.ok(!item.replace(/\/\/.*$/gm, "").includes("getScopedUserIds"), "不应再调用 #6 owner scope 函数");
     assert.ok(item.includes("rawResumeText: true"), "返回简历原文");
     assert.ok(item.includes("rawResumeText: candidate.rawResumeText"), "响应体含 rawResumeText");
     assert.ok(item.includes("{ status: 404 }"), "不存在/越权一律 404");

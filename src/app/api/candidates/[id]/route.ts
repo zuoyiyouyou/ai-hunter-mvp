@@ -7,12 +7,13 @@
 //   但这个路由一直不存在 (实测生产 404) ⇒ 「选候选人自动填简历」从来填不进去,
 //   从候选人详情点「推荐报告」进来也只能手粘简历。本路由补上。
 //
-// 鉴权: 登录用户; admin/finance 看全部, 其余按 #6 隐私 scope (getScopedUserIds → ownerId 范围),
-//   范围外一律 404 (与候选人详情页 where 口径一致, 不泄漏存在性)。
+// 鉴权: 登录用户; 2026-12-31 与 MCP 对齐 —— 候选人按 workspace 隔离, 全员可读
+//   (不再按 ownerId + 上下级范围过滤), 跨 workspace 一律 404 (不泄漏存在性)。
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser, authErrorResponse, getScopedUserIds } from "@/lib/admin-auth";
+import { requireUser, authErrorResponse } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
+import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,9 +34,9 @@ export async function GET(req: NextRequest, props: RouteParams) {
     throw e;
   }
 
-  const scopedIds = await getScopedUserIds(me.id);
-  const where: { id: string; ownerId?: { in: string[] } } = { id: params.id };
-  if (scopedIds) where.ownerId = { in: scopedIds };
+  // 2026-12-31: 候选人详情对全员可见 (只按 workspace 隔离, 与 MCP 口径一致)
+  const itemWs = await resolveDefaultWorkspaceId();
+  const where = { id: params.id, workspaceId: itemWs };
 
   const candidate = await prisma.candidate.findFirst({
     where,

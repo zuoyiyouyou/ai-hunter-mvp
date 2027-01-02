@@ -28,7 +28,6 @@ import { CommunicationPanel, type CommItem } from "./CommunicationPanel";
 import { AddToProjectInline } from "./AddToProjectInline";
 import { prisma } from "@/lib/prisma";
 import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
-import { getScopedUserIds } from "@/lib/admin-auth";
 import { getSessionFromCookiesAsync } from "@/lib/admin-auth";
 import { getProjectProgressServer, type ProjectProgress } from "@/lib/server/project-progress";
 import { Tag, STAGE_TAG_COLOR } from "@/components/ui/Tag";
@@ -169,10 +168,9 @@ export default async function CandidateDetailPage(props: {
   const me = await getSessionFromCookiesAsync();
   // 2026-11-26 strict: 生产环境无有效 HMAC session ⇒ 跳登录
   if (!me) redirect("/login?from=/advisor/candidates");
-  const scopedIds = await getScopedUserIds(me.id);
-  const where = scopedIds
-    ? { id: params.id, ownerId: { in: scopedIds } }
-    : { id: params.id };
+  // 2026-12-31: 候选人详情对全员可见 (只按 workspace 隔离)
+  const detailWorkspaceId = await resolveDefaultWorkspaceId();
+  const where = { id: params.id, workspaceId: detailWorkspaceId };
 
   const dbCandidate = await prisma.candidate.findFirst({ where });
   if (!dbCandidate) notFound();

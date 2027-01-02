@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionFromCookiesAsync } from "@/lib/admin-auth";
+import { getUserRoles } from "@/lib/user-roles";
 import { prisma } from "@/lib/prisma";
 import { resolveDefaultWorkspaceId } from "@/lib/workspace-default";
 import {
@@ -63,6 +64,12 @@ function allocationSummary(inv: any): string {
 export default async function InvoicesPage({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
   const user = await getSessionFromCookiesAsync();
   if (!user) redirect("/login?from=/advisor/invoices");
+  // 2026-12-31: 角色守卫 —— 发票审批只给财务 / 管理员 / 老板
+  //   原来 leader / 顾问 直接输网址也能进（导航里虽然不显示）。
+  const invRoles = await getUserRoles(user.id).catch(() => [user.role]);
+  if (!(invRoles.includes("finance") || invRoles.includes("admin") || invRoles.includes("boss"))) {
+    redirect("/");
+  }
 
   // 2026-12-22 品聘借鉴: 业务视图筛选 (全部 / 待审批 / 已开票未到款 / 已收款)
   const sp = (await searchParams) || {};
